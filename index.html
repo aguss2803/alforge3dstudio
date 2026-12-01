@@ -4,8 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>alforge3dstudio | AL FORGE · 3D STUDIO</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="./styles.css">
     <script type="module" src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js"></script>
     <style>
         body {
@@ -13,9 +12,9 @@
             background-image:
                 radial-gradient(ellipse at 12% 8%, rgba(249, 115, 22, 0.12), transparent 34rem),
                 radial-gradient(ellipse at 88% 42%, rgba(14, 116, 144, 0.10), transparent 38rem),
-                linear-gradient(rgba(148, 163, 184, 0.035) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(148, 163, 184, 0.035) 1px, transparent 1px);
-            background-size: auto, auto, 48px 48px, 48px 48px;
+                linear-gradient(rgba(148, 163, 184, 0.015) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(148, 163, 184, 0.015) 1px, transparent 1px);
+            background-size: auto, auto, 64px 64px, 64px 64px;
             background-attachment: fixed;
         }
         .viewer-stage {
@@ -96,10 +95,40 @@
             0%, 100% { translate: 0 0; }
             50% { translate: 0 -7px; }
         }
+        @keyframes page-content-enter {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        main.page-entry {
+            animation: page-content-enter 480ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+        }
+        @keyframes brand-logo-enter {
+            from {
+                opacity: 0.7;
+                transform: scale(0.92);
+                filter: drop-shadow(0 0 0 rgba(249, 115, 22, 0));
+            }
+            70% {
+                opacity: 1;
+                transform: scale(1.04);
+                filter: drop-shadow(0 0 10px rgba(249, 115, 22, 0.38));
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+                filter: drop-shadow(0 0 0 rgba(249, 115, 22, 0));
+            }
+        }
+        .brand-entry svg {
+            transform-origin: center;
+            animation: brand-logo-enter 560ms cubic-bezier(0.2, 0.8, 0.2, 1) 80ms both;
+        }
         @media (prefers-reduced-motion: reduce) {
             .viewer-stage::before,
             .viewer-orbit,
-            .viewer-core { animation: none; }
+            .viewer-core,
+            main.page-entry,
+            .brand-entry svg { animation: none; }
         }
         body.light-theme {
             background-color: #f4f1eb;
@@ -107,8 +136,9 @@
             background-image:
                 radial-gradient(ellipse at 12% 8%, rgba(194, 91, 40, 0.07), transparent 34rem),
                 radial-gradient(ellipse at 88% 42%, rgba(14, 116, 144, 0.045), transparent 38rem),
-                linear-gradient(rgba(87, 75, 58, 0.035) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(87, 75, 58, 0.035) 1px, transparent 1px);
+                linear-gradient(rgba(87, 75, 58, 0.015) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(87, 75, 58, 0.015) 1px, transparent 1px);
+            background-size: auto, auto, 64px 64px, 64px 64px;
         }
         body.light-theme header {
             background: rgba(250, 248, 243, 0.94);
@@ -171,6 +201,13 @@
             background-color: #fcfbf8;
             box-shadow: 0 8px 24px rgba(58, 47, 35, 0.07);
         }
+        body.light-theme #visor3d {
+            border-color: #d8d1c6;
+            background: linear-gradient(145deg, #fffefa, #f1ede5);
+            box-shadow: 0 8px 24px rgba(58, 47, 35, 0.07);
+        }
+        body.light-theme #visor3d h1 { color: #26231f; }
+        body.light-theme #visor3d > p { color: #6a6258; }
         body.light-theme .viewer-stage {
             background:
                 radial-gradient(ellipse at 50% 45%, rgba(14, 116, 144, 0.11), transparent 58%),
@@ -211,12 +248,12 @@
         }
     </style>
 </head>
-<body class="bg-slate-900 text-slate-100 font-sans">
+<body class="light-theme bg-slate-900 text-slate-100 font-sans">
 
     <!-- Header / Navegación -->
     <header class="bg-slate-950/85 backdrop-blur-md border-b border-orange-500/20 p-4 flex flex-wrap justify-between gap-4 items-center sticky top-0 z-50">
         <div class="flex flex-wrap items-center gap-4">
-            <div class="flex items-center gap-3">
+            <div class="brand-entry flex items-center gap-3">
                 <svg class="h-12 w-12 shrink-0" viewBox="0 0 80 80" role="img" aria-label="Logo AL Forge">
                     <defs>
                         <linearGradient id="forgeLogo" x1="0" y1="0" x2="1" y2="1">
@@ -266,7 +303,7 @@
             </button>
             <button id="loginButton" onclick="toggleModal('modalLogin')" class="bg-cyan-500 text-slate-950 font-semibold px-4 py-1.5 rounded-lg text-sm hover:bg-cyan-400">Ingresar</button>
             <button id="logoutButton" onclick="cerrarSesion()" class="hidden bg-slate-700 px-3 py-1.5 rounded-lg text-sm hover:bg-slate-600">Cerrar sesión</button>
-            <button id="themeToggle" type="button" aria-label="Cambiar al tema claro" aria-pressed="false" title="Cambiar tema" class="theme-toggle focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2 focus:ring-offset-slate-900">
+            <button id="themeToggle" type="button" aria-label="Cambiar al tema oscuro" aria-pressed="true" title="Cambiar tema" class="theme-toggle focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2 focus:ring-offset-slate-900">
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"/></svg>
                 <span class="theme-toggle-thumb"></span>
@@ -275,7 +312,7 @@
     </header>
 
     <!-- Main Content -->
-    <main class="max-w-7xl mx-auto p-4 space-y-8">
+    <main class="page-entry max-w-7xl mx-auto p-4 space-y-8">
 
         <div id="appStatus" class="hidden rounded-xl border p-4 text-sm" role="status" aria-live="polite"></div>
 
@@ -357,6 +394,20 @@
                     <div><h4 class="text-xs font-semibold mb-2">Últimos 7 días</h4><div id="weeklySalesChart" class="flex items-end gap-2 h-40"></div></div>
                     <div><h4 id="yearlySalesTitle" class="text-xs font-semibold mb-2">Ventas por mes</h4><div id="monthlySalesChart" class="grid grid-cols-6 sm:grid-cols-12 gap-2 h-40 items-end"></div></div>
                 </div>
+            </section>
+
+            <section class="bg-slate-900 p-4 rounded-xl border border-slate-700 space-y-3">
+                <div>
+                    <h3 class="font-bold text-sm text-cyan-400">Productos más vendidos</h3>
+                    <p class="text-xs text-slate-400">Top 3 por unidades en pedidos aceptados o entregados durante los últimos 90 días. Solo cuenta ventas registradas en la web.</p>
+                </div>
+                <div id="adminSalesRanking" class="space-y-2 text-sm" aria-live="polite">
+                    <p class="text-slate-500">Cargando ranking...</p>
+                </div>
+                <p id="salesTrackingStatus" class="text-[11px] text-slate-500">El seguimiento inicia al instalar esta actualización. Puedes reiniciarlo antes de comenzar la etapa de ventas real; los pedidos no se borran.</p>
+                <button id="resetSalesTrackingButton" type="button" class="rounded-lg border border-amber-700 px-3 py-2 text-xs font-semibold text-amber-300 hover:bg-amber-950">
+                    Reiniciar seguimiento desde ahora
+                </button>
             </section>
 
             <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
@@ -470,6 +521,7 @@
         <!-- Catálogo de Productos -->
         <section id="catalogo">
             <h2 class="text-xl font-bold mb-4">Catálogo de Productos</h2>
+            <p id="rankingStatus" class="mb-4 text-xs text-slate-400" aria-live="polite">Los tres productos con más unidades vendidas en pedidos de la web durante los últimos 90 días aparecen primero. Las ventas presenciales no están incluidas.</p>
             <div id="contenedorProductos" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                 <!-- Producto 1 -->
                 <div class="producto-card bg-slate-800 border border-slate-700 rounded-xl overflow-hidden shadow-lg flex flex-col justify-between" data-nombre="Filamento PLA Premium 1kg" data-categoria="Filamentos">
@@ -521,7 +573,7 @@
                 <textarea id="textoComentario" placeholder="Escribe tu comentario..." class="w-full bg-slate-800 border border-slate-700 rounded-lg p-3 text-sm focus:outline-none focus:border-cyan-400"></textarea>
                 
                 <!-- Sistema de estrellas seleccionable -->
-                <div class="flex items-center space-x-2 text-sm">
+                <div class="flex flex-wrap items-center gap-2 text-sm">
                     <span class="text-slate-400">Tu calificación:</span>
                     <div id="starContainer" class="flex space-x-1 cursor-pointer text-2xl text-slate-600">
                         <span onclick="seleccionarEstrellas(1)" class="star hover:text-amber-400">★</span>
@@ -535,7 +587,7 @@
                 <div class="flex flex-col sm:flex-row justify-between items-center gap-3 pt-2">
                     <div class="w-full sm:w-auto">
                         <label class="text-xs text-slate-400 block mb-1">Imagen opcional:</label>
-                    <input type="file" id="fotoComentario" accept="image/jpeg,image/png,image/webp,image/gif" class="text-xs text-slate-400 file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-cyan-400 hover:file:bg-slate-700">
+                    <input type="file" id="fotoComentario" accept="image/jpeg,image/png,image/webp,image/gif" class="block w-full min-w-0 max-w-full text-xs text-slate-400 file:mr-2 file:py-1.5 file:px-2 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-cyan-400 hover:file:bg-slate-700">
                     </div>
                         <button id="reviewSubmitButton" onclick="publicarComentario()" class="bg-cyan-500 text-slate-950 font-bold px-5 py-2 rounded-lg text-sm hover:bg-cyan-400">Publicar Comentario</button>
                         <button id="cancelReviewEditButton" class="hidden text-slate-300 text-sm hover:text-white">Cancelar edición</button>
@@ -565,11 +617,37 @@
                     <span id="cartTotal">$0</span>
                 </div>
                 <div id="paymentSection" class="bg-slate-900 p-3 rounded-xl border border-slate-700 space-y-2 text-xs">
-                    <p class="font-semibold text-cyan-400">Datos para transferencia:</p>
-                    <p>Alias: <span class="font-mono text-white bg-slate-800 px-1 py-0.5 rounded">CUBESTORE.3D.MP</span></p>
-                    <label class="block font-semibold mt-2">Subir comprobante de pago (captura):</label>
-                    <input type="file" id="paymentProofFile" accept="image/jpeg,image/png,image/webp" class="w-full text-xs text-slate-400 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:bg-slate-800 file:text-cyan-400">
+                    <p class="font-semibold text-cyan-400">Método de pago a coordinar</p>
+                    <p class="text-slate-300">Después de revisar tu pedido, ALFORGE te contactará para confirmar el método de pago y compartir los datos correspondientes.</p>
                 </div>
+                <fieldset id="deliveryMethodOptions" class="rounded-xl border border-slate-700 bg-slate-900 p-3 space-y-2">
+                    <legend class="px-1 text-xs font-semibold text-slate-100">¿Cómo prefieres recibir tu pedido?</legend>
+                    <p class="text-xs text-slate-300">Selecciona una opción. El costo del envío no está incluido y ALFORGE confirmará disponibilidad y precio antes de aceptar el pedido.</p>
+                    <label class="flex items-start gap-2 text-xs text-slate-200">
+                        <input required type="radio" name="deliveryMethod" value="cordoba_google_moto" class="mt-0.5 shrink-0 accent-cyan-500">
+                        <span>Google Moto (Córdoba)</span>
+                    </label>
+                    <label class="flex items-start gap-2 text-xs text-slate-200">
+                        <input required type="radio" name="deliveryMethod" value="cordoba_delivery" class="mt-0.5 shrink-0 accent-cyan-500">
+                        <span>Envío a coordinar (Córdoba)</span>
+                    </label>
+                    <label class="flex items-start gap-2 text-xs text-slate-200">
+                        <input required type="radio" name="deliveryMethod" value="national_via_cargo" class="mt-0.5 shrink-0 accent-cyan-500">
+                        <span>Vía Cargo (resto del país)</span>
+                    </label>
+                    <label class="flex items-start gap-2 text-xs text-slate-200">
+                        <input required type="radio" name="deliveryMethod" value="national_andreani" class="mt-0.5 shrink-0 accent-cyan-500">
+                        <span>Andreani (resto del país)</span>
+                    </label>
+                    <label class="flex items-start gap-2 text-xs text-slate-200">
+                        <input required type="radio" name="deliveryMethod" value="other" class="mt-0.5 shrink-0 accent-cyan-500">
+                        <span>Otra opción</span>
+                    </label>
+                    <div id="deliveryMethodOtherContainer" class="hidden">
+                        <label for="deliveryMethodOther" class="mb-1 block text-xs text-slate-300">Describe la opción que prefieres</label>
+                        <input id="deliveryMethodOther" type="text" maxlength="120" placeholder="Medio de entrega o envío" class="w-full rounded-lg border border-slate-700 bg-slate-800 p-2 text-xs text-slate-100">
+                    </div>
+                </fieldset>
                 <button onclick="solicitarPedido()" class="w-full bg-cyan-500 text-slate-950 font-bold py-2.5 rounded-xl text-sm hover:bg-cyan-400">Solicitar Pedido</button>
             </div>
         </div>
@@ -627,6 +705,13 @@
         const SUPABASE_URL = "https://qqdkxkvxintudqscucgq.supabase.co";
         const SUPABASE_ANON_KEY = "sb_publishable_sRwp6xx37boKubOnnk9huA_2OchzMsw";
         const PRODUCT_IMAGE_BUCKET = "product-images";
+        const DELIVERY_METHOD_LABELS = {
+            cordoba_google_moto: 'Google Moto (Córdoba)',
+            cordoba_delivery: 'Envío a coordinar (Córdoba)',
+            national_via_cargo: 'Vía Cargo (resto del país)',
+            national_andreani: 'Andreani (resto del país)',
+            other: 'Otra opción'
+        };
         let supabaseClient = null;
         let usuarioActual = "Invitado";
         let perfilActual = null;
@@ -644,6 +729,7 @@
         let productoPendienteChatId = null;
         let edicionOfertaEndsAt = null;
         let edicionDuracionOfertaInicial = '';
+        let rankingProductos = new Map();
 
         function toggleModal(modalId) {
             document.getElementById(modalId).classList.toggle('hidden');
@@ -722,9 +808,9 @@
         }
 
         function inicializarTema() {
-            let temaGuardado = 'oscuro';
+            let temaGuardado = 'claro';
             try {
-                temaGuardado = localStorage.getItem('tema') === 'claro' ? 'claro' : 'oscuro';
+                temaGuardado = localStorage.getItem('tema') === 'oscuro' ? 'oscuro' : 'claro';
             } catch (error) {
                 mostrarEstado(`No se pudo leer la preferencia de tema guardada: ${error.message}`, 'error');
             }
@@ -762,6 +848,7 @@
 
         function inicializarAplicacion() {
             inicializarTema();
+            document.getElementById('deliveryMethodOptions').addEventListener('change', actualizarCampoEntrega);
             const configurado = !SUPABASE_URL.includes("TU-PROYECTO")
                 && !SUPABASE_ANON_KEY.includes("TU_CLAVE_PUBLICA")
                 && window.supabase?.createClient;
@@ -787,6 +874,7 @@
             });
             document.getElementById('deliveryFilter').addEventListener('change', renderPedidosAdmin);
             document.getElementById('adminPanel').addEventListener('click', gestionarAccionAdmin);
+            document.getElementById('resetSalesTrackingButton').addEventListener('click', reiniciarSeguimientoVentas);
             document.getElementById('notificationList').addEventListener('click', gestionarNotificacion);
             document.getElementById('notificationToggle').addEventListener('click', () => alternarPanelNotificaciones());
             document.getElementById('notificationClose').addEventListener('click', () => alternarPanelNotificaciones(false));
@@ -1066,6 +1154,20 @@
                 .order('created_at', { ascending: false });
             if (error) throw error;
             productosCache = data;
+            let rankingActualizado = true;
+            try {
+                rankingProductos = await cargarRankingVentas();
+                document.getElementById('rankingStatus').textContent =
+                    'Los tres productos con más unidades vendidas en pedidos de la web durante los últimos 90 días aparecen primero. Las ventas presenciales no están incluidas.';
+            } catch (error) {
+                rankingProductos = new Map();
+                rankingActualizado = false;
+                document.getElementById('rankingStatus').textContent =
+                    'No se pudo actualizar el ranking; se muestra el catálogo completo sin destacados.';
+                if (perfilActual?.is_admin) {
+                    mostrarEstado(`El catálogo se cargó, pero no se pudo actualizar el ranking de ventas: ${error.message}`, 'error');
+                }
+            }
             const contenedor = document.getElementById('contenedorProductos');
             if (!data.length) {
                 contenedor.innerHTML = '<p class="text-sm text-slate-400">Todavía no hay productos publicados.</p>';
@@ -1077,12 +1179,18 @@
                         mostrarEstadoMensajes(`No se pudo actualizar el chat: ${error.message}`);
                     }
                 }
-                return;
+                return rankingActualizado;
             }
             actualizarVisor3D(data);
-            contenedor.innerHTML = data.map(producto => {
+            const productosOrdenados = [...data].sort((a, b) => {
+                const posicionA = rankingProductos.get(a.id)?.position || Number.POSITIVE_INFINITY;
+                const posicionB = rankingProductos.get(b.id)?.position || Number.POSITIVE_INFINITY;
+                return posicionA - posicionB || new Date(b.created_at) - new Date(a.created_at);
+            });
+            contenedor.innerHTML = productosOrdenados.map(producto => {
                 const ofertaActiva = ofertaVigente(producto);
                 const precio = ofertaActiva && producto.sale_price != null ? producto.sale_price : producto.price;
+                const posicionRanking = rankingProductos.get(producto.id)?.position;
                 const visual = producto.model_url
                     ? `<model-viewer src="${escaparHtml(producto.model_url)}" ${producto.image_url ? `poster="${escaparHtml(producto.image_url)}"` : ''} alt="Modelo 3D de ${escaparHtml(producto.name)}" camera-controls auto-rotate shadow-intensity="1" class="h-52 w-full bg-slate-950"></model-viewer>`
                     : producto.image_url
@@ -1107,7 +1215,10 @@
                         <div>
                             ${visual}
                             <div class="p-4 space-y-2">
-                                <span class="text-xs bg-cyan-500/10 text-cyan-400 font-semibold px-2 py-0.5 rounded">${escaparHtml(producto.category)}</span>
+                                <div class="flex flex-wrap gap-2">
+                                    <span class="text-xs bg-cyan-500/10 text-cyan-400 font-semibold px-2 py-0.5 rounded">${escaparHtml(producto.category)}</span>
+                                    ${posicionRanking ? `<span class="text-xs bg-amber-500/15 text-amber-300 font-semibold px-2 py-0.5 rounded">Más vendido #${posicionRanking}</span>` : ''}
+                                </div>
                                 <h3 class="font-bold text-lg">${escaparHtml(producto.name)}</h3>
                                 <p class="text-xs text-slate-400">${escaparHtml(producto.description || '')}</p>
                                 <div class="text-xs ${producto.wholesale_enabled ? 'text-emerald-400' : 'text-slate-500'}">${producto.wholesale_enabled
@@ -1133,6 +1244,61 @@
                 } catch (error) {
                     mostrarEstadoMensajes(`No se pudo actualizar el chat: ${error.message}`);
                 }
+            }
+            return rankingActualizado;
+        }
+
+        async function cargarRankingVentas() {
+            const { data, error } = await supabaseClient.rpc('get_product_sales_ranking');
+            if (error) throw error;
+            return new Map((data || []).map((producto, indice) => [
+                producto.product_id,
+                { position: indice + 1, units: Number(producto.units_sold) }
+            ]));
+        }
+
+        function renderRankingVentasAdmin(ranking) {
+            const contenedor = document.getElementById('adminSalesRanking');
+            if (!ranking.length) {
+                contenedor.innerHTML = '<p class="text-slate-500">Todavía no hay ventas confirmadas en los últimos 90 días.</p>';
+                return;
+            }
+            contenedor.innerHTML = `<ol class="space-y-2">${ranking.map((producto, indice) => `
+                <li class="flex items-center justify-between gap-3 rounded-lg bg-slate-800 p-3">
+                    <span><strong class="mr-2 text-amber-300">#${indice + 1}</strong>${escaparHtml(producto.product_name)}</span>
+                    <span class="shrink-0 text-cyan-300">${Number(producto.units_sold)} unidades</span>
+                </li>`).join('')}</ol>`;
+        }
+
+        async function reiniciarSeguimientoVentas() {
+            if (!perfilActual?.is_admin) return;
+            if (!window.confirm("El ranking dejará de contar las ventas anteriores a este momento. No se borrarán pedidos. ¿Quieres continuar?")) return;
+
+            const boton = document.getElementById('resetSalesTrackingButton');
+            boton.disabled = true;
+            let fechaInicio = null;
+            try {
+                const { data, error } = await supabaseClient.rpc('reset_product_sales_tracking');
+                if (error) throw error;
+                fechaInicio = data;
+                await cargarDatosAdmin();
+                const rankingActualizado = await cargarProductos();
+                if (!rankingActualizado) {
+                    throw new Error("Se reinició el seguimiento, pero no se pudo refrescar el ranking del catálogo.");
+                }
+                document.getElementById('salesTrackingStatus').textContent =
+                    `Seguimiento iniciado: ${fechaLegible(fechaInicio)}. Las ventas anteriores se conservaron, pero no cuentan para el ranking.`;
+                mostrarEstado("El seguimiento de ventas se reinició correctamente.", "success");
+            } catch (error) {
+                if (fechaInicio) {
+                    document.getElementById('salesTrackingStatus').textContent =
+                        `Seguimiento iniciado: ${fechaLegible(fechaInicio)}.`;
+                    mostrarEstado(`El seguimiento se reinició, pero no se pudo actualizar la vista: ${error.message}`, "error");
+                } else {
+                    mostrarEstado(`No se pudo reiniciar el seguimiento de ventas: ${error.message}`, "error");
+                }
+            } finally {
+                boton.disabled = false;
             }
         }
 
@@ -1548,6 +1714,15 @@
             renderCarrito();
         }
 
+        function actualizarCampoEntrega() {
+            const esOtra = document.querySelector('input[name="deliveryMethod"]:checked')?.value === 'other';
+            const contenedor = document.getElementById('deliveryMethodOtherContainer');
+            const campo = document.getElementById('deliveryMethodOther');
+            contenedor.classList.toggle('hidden', !esOtra);
+            campo.required = esOtra;
+            if (!esOtra) campo.value = '';
+        }
+
         async function solicitarPedido() {
             document.getElementById('cartStatus').classList.add('hidden');
             if (!supabaseClient) {
@@ -1568,41 +1743,32 @@
                 mostrarEstadoCarrito("Agrega productos publicados desde Supabase antes de enviar el pedido.");
                 return;
             }
-            const archivoComprobante = document.getElementById('paymentProofFile').files[0];
-            if (archivoComprobante && (!['image/jpeg', 'image/png', 'image/webp'].includes(archivoComprobante.type) || archivoComprobante.size > 5 * 1024 * 1024)) {
-                mostrarEstadoCarrito("El comprobante debe ser JPG, PNG o WebP y no superar 5 MB.");
+            const metodoEntrega = document.querySelector('input[name="deliveryMethod"]:checked')?.value;
+            if (!metodoEntrega) {
+                mostrarEstadoCarrito("Selecciona cómo prefieres recibir tu pedido.");
                 return;
             }
-            let rutaComprobante = null;
-            let comprobanteSubido = false;
-            let pedidoCreado = false;
+            const detalleEntrega = document.getElementById('deliveryMethodOther').value.trim();
+            if (metodoEntrega === 'other' && (detalleEntrega.length < 2 || detalleEntrega.length > 120)) {
+                mostrarEstadoCarrito("Describe la otra opción de entrega con entre 2 y 120 caracteres.");
+                return;
+            }
             try {
-                if (archivoComprobante) {
-                    rutaComprobante = `${perfilActual.id}/${crearNombreArchivo(archivoComprobante)}`;
-                    const { error: errorSubida } = await supabaseClient.storage.from('order-proofs').upload(rutaComprobante, archivoComprobante, {
-                        upsert: false,
-                        contentType: archivoComprobante.type
-                    });
-                    if (errorSubida) throw errorSubida;
-                    comprobanteSubido = true;
-                }
                 const { error } = await supabaseClient.rpc('create_order', {
                     order_items: carrito.map(item => ({ product_id: item.product_id, quantity: item.quantity })),
-                    p_payment_proof_path: rutaComprobante
+                    p_delivery_method: metodoEntrega,
+                    p_delivery_method_other: metodoEntrega === 'other' ? detalleEntrega : null,
+                    p_payment_proof_path: null
                 });
                 if (error) throw error;
-                pedidoCreado = true;
                 carrito = [];
-                document.getElementById('paymentProofFile').value = '';
+                document.querySelectorAll('input[name="deliveryMethod"]').forEach(radio => { radio.checked = false; });
+                document.getElementById('deliveryMethodOther').value = '';
+                actualizarCampoEntrega();
                 renderCarrito();
                 toggleModal('modalCarrito');
             } catch (error) {
-                let detalle = error.message;
-                if (!pedidoCreado && comprobanteSubido) {
-                    const { error: errorLimpieza } = await supabaseClient.storage.from('order-proofs').remove([rutaComprobante]);
-                    if (errorLimpieza) detalle += ` Además, no se pudo retirar el comprobante temporal: ${errorLimpieza.message}`;
-                }
-                mostrarEstadoCarrito(`No se pudo enviar el pedido: ${detalle}`);
+                mostrarEstadoCarrito(`No se pudo enviar el pedido: ${error.message}`);
                 return;
             }
             try {
@@ -1844,6 +2010,14 @@
                 renderUsuarios(usuarios);
                 await renderPedidosAdmin();
                 renderGraficoVentas(pedidos);
+                try {
+                    const { data: ranking, error: errorRanking } = await supabaseClient.rpc('get_product_sales_ranking');
+                    if (errorRanking) throw errorRanking;
+                    renderRankingVentasAdmin(ranking || []);
+                } catch (errorRanking) {
+                    document.getElementById('adminSalesRanking').innerHTML = '<p class="text-red-300">No se pudo cargar el ranking.</p>';
+                    mostrarEstado(`No se pudo cargar el ranking de productos: ${errorRanking.message}`, 'error');
+                }
             } catch (error) {
                 mostrarEstado(`No se pudieron cargar los datos de administración: ${error.message}`, "error");
             }
@@ -1892,6 +2066,14 @@
             return `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}-${String(fecha.getDate()).padStart(2, '0')}`;
         }
 
+        function textoMetodoEntregaPedido(pedido) {
+            if (!pedido.delivery_method) return 'No especificado (pedido anterior)';
+            const etiqueta = DELIVERY_METHOD_LABELS[pedido.delivery_method] || 'Otra opción';
+            return pedido.delivery_method === 'other'
+                ? `${etiqueta}: ${pedido.delivery_method_other || 'detalle no disponible'}`
+                : etiqueta;
+        }
+
         function textoTemporizador(fecha) {
             if (!fecha) return '';
             const finDelDia = new Date(`${fecha}T23:59:59`);
@@ -1914,6 +2096,7 @@
             ).join('');
             const fechaEntrega = fechaPedidoLegible(pedido);
             const enlaceComprobante = pedido.payment_proof_path ? await urlComprobante(pedido.payment_proof_path) : null;
+            const metodoEntrega = textoMetodoEntregaPedido(pedido);
             const comprobante = enlaceComprobante
                 ? `<a href="${escaparHtml(enlaceComprobante)}" target="_blank" rel="noopener noreferrer" class="inline-flex flex-col gap-1 text-cyan-300 underline"><img src="${escaparHtml(enlaceComprobante)}" alt="Comprobante de pago" class="max-h-40 max-w-full rounded object-contain">Ver comprobante de pago</a>`
                 : '<p class="text-slate-500">Sin comprobante adjunto.</p>';
@@ -1925,6 +2108,8 @@
                 <p><strong>Cliente:</strong> ${escaparHtml(pedido.customer_name)} (${escaparHtml(pedido.customer_email)})</p>
                 <ul class="list-disc pl-5 text-slate-300">${productos}</ul>
                 <p><strong>Total:</strong> ${formatoPrecio(pedido.total)} · <span class="text-slate-400">${fechaLegible(pedido.created_at)}</span></p>
+                <p><strong>Entrega solicitada:</strong> ${escaparHtml(metodoEntrega)}</p>
+                ${pedido.status === 'pending' && pedido.delivery_method ? '<p class="text-amber-300">Confirma disponibilidad y costo del envío antes de aceptar; no están incluidos en el total.</p>' : ''}
                 ${comprobante}
                 ${fechaEntrega ? `<p><strong>Fecha estimada:</strong> ${escaparHtml(fechaEntrega)}${temporizador}</p>` : ''}
                 ${pedido.rejection_reason ? `<p class="text-red-300"><strong>Motivo:</strong> ${escaparHtml(pedido.rejection_reason)}</p>` : ''}
@@ -2005,10 +2190,22 @@
                             errorArchivo = resultadoArchivo.error;
                         }
                         await cargarDatosAdmin();
-                        mostrarEstado(errorArchivo
-                            ? `El pedido se eliminó, pero no se pudo borrar su comprobante: ${errorArchivo.message}`
+                        let errorCatalogo = null;
+                        try {
+                            if (!await cargarProductos()) {
+                                errorCatalogo = new Error("No se pudo actualizar el ranking de ventas.");
+                            }
+                        } catch (error) {
+                            errorCatalogo = error;
+                        }
+                        const erroresActualizacion = [
+                            errorArchivo ? `No se pudo borrar su comprobante: ${errorArchivo.message}` : '',
+                            errorCatalogo ? `No se pudo actualizar el ranking del catálogo: ${errorCatalogo.message}` : ''
+                        ].filter(Boolean);
+                        mostrarEstado(erroresActualizacion.length
+                            ? `El pedido se eliminó. ${erroresActualizacion.join(' ')}`
                             : "Pedido eliminado. El cliente recibirá una notificación en su bandeja.",
-                        errorArchivo ? "error" : "success");
+                        erroresActualizacion.length ? "error" : "success");
                         return;
                     }
                     if (estado === 'pending' && !window.confirm("¿Volver este pedido a pendiente? Se borrarán la fecha estimada y el motivo anterior, y se notificará al cliente.")) return;
@@ -2040,6 +2237,18 @@
                     if (error) throw error;
                 }
                 await cargarDatosAdmin();
+                if (boton.dataset.orderAction) {
+                    try {
+                        const rankingActualizado = await cargarProductos();
+                        if (!rankingActualizado) {
+                            mostrarEstado("El pedido se actualizó, pero no se pudo refrescar el ranking del catálogo.", "error");
+                            return;
+                        }
+                    } catch (error) {
+                        mostrarEstado(`El cambio se guardó, pero no se pudo actualizar el ranking del catálogo: ${error.message}`, 'error');
+                        return;
+                    }
+                }
                 mostrarEstado("Cambio guardado. El cliente recibirá una notificación en su bandeja.", "success");
             } catch (error) {
                 mostrarEstado(`No se pudo guardar el cambio: ${error.message}`, "error");
@@ -2079,6 +2288,7 @@
                     ? `<p><a href="${escaparHtml(enlaceComprobante)}" target="_blank" rel="noopener noreferrer" class="text-cyan-300 underline"><img src="${escaparHtml(enlaceComprobante)}" alt="Comprobante enviado" class="max-h-40 max-w-full rounded object-contain">Ver comprobante enviado</a></p>`
                     : '';
                 const fecha = fechaEntregaISO(pedido);
+                const metodoEntrega = textoMetodoEntregaPedido(pedido);
                 const temporizador = pedido.status === 'accepted' && fecha
                     ? `<p class="text-xs text-slate-400">Temporizador estimado<span data-countdown-date="${escaparHtml(fecha)}">${escaparHtml(textoTemporizador(fecha))}</span></p>`
                     : '';
@@ -2088,6 +2298,8 @@
                     ${temporizador}
                     <ul class="list-disc pl-5 text-slate-300">${(pedido.items || []).map(item => `<li>${escaparHtml(item.product_name)} × ${Number(item.quantity)} — ${formatoPrecio(item.subtotal)}</li>`).join('')}</ul>
                     <p class="font-bold">Total: ${formatoPrecio(pedido.total)}</p>
+                    <p><strong>Entrega solicitada:</strong> ${escaparHtml(metodoEntrega)}</p>
+                    ${pedido.delivery_method && pedido.status === 'pending' ? '<p class="text-amber-300">Disponibilidad y costo del envío pendientes de confirmación.</p>' : ''}
                     ${comprobante}
                 </article>`;
             }));

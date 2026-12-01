@@ -87,6 +87,8 @@ create table if not exists public.orders (
         check (status in ('pending', 'accepted', 'rejected', 'delivered')),
     delivery_deadline timestamptz,
     delivery_date date,
+    delivery_method text,
+    delivery_method_other text,
     accepted_at timestamptz,
     payment_proof_path text,
     rejection_reason text,
@@ -113,8 +115,33 @@ alter table public.products add constraint products_has_media check (
     nullif(trim(image_url), '') is not null or nullif(trim(model_url), '') is not null
 );
 alter table public.orders add column if not exists delivery_date date;
+alter table public.orders add column if not exists delivery_method text;
+alter table public.orders add column if not exists delivery_method_other text;
 alter table public.orders add column if not exists accepted_at timestamptz;
 alter table public.orders add column if not exists payment_proof_path text;
+alter table public.orders drop constraint if exists valid_delivery_method;
+alter table public.orders add constraint valid_delivery_method check (
+    delivery_method is null
+    or delivery_method in (
+        'cordoba_google_moto',
+        'cordoba_delivery',
+        'national_via_cargo',
+        'national_andreani',
+        'other'
+    )
+);
+alter table public.orders drop constraint if exists valid_delivery_method_other;
+alter table public.orders add constraint valid_delivery_method_other check (
+    (
+        delivery_method = 'other'
+        and delivery_method_other is not null
+        and length(trim(delivery_method_other)) between 2 and 120
+    )
+    or (
+        delivery_method is distinct from 'other'
+        and delivery_method_other is null
+    )
+);
 update public.orders
 set accepted_at = created_at
 where status in ('accepted', 'delivered') and accepted_at is null;
@@ -486,7 +513,12 @@ revoke all on function public.set_order_accepted_at() from public, anon, authent
 
 drop function if exists public.create_order(jsonb);
 drop function if exists public.create_order(jsonb, text);
-create or replace function public.create_order(order_items jsonb, p_payment_proof_path text default null)
+create or replace function public.create_order(
+    order_items jsonb,
+    p_payment_proof_path text default null,
+    p_delivery_method text default null,
+    p_delivery_method_other text default null
+)
 returns uuid
 language plpgsql
 security definer
@@ -505,6 +537,27 @@ declare
 begin
     if v_user_id is null then
         raise exception 'Debes iniciar sesión para realizar un pedido.';
+    end if;
+
+    if p_delivery_method is not null
+       and p_delivery_method not in (
+           'cordoba_google_moto',
+           'cordoba_delivery',
+           'national_via_cargo',
+           'national_andreani',
+           'other'
+       ) then
+        raise exception 'Selecciona un método de entrega válido.';
+    end if;
+
+    if p_delivery_method is null and p_delivery_method_other is not null then
+        raise exception 'El detalle adicional requiere seleccionar Otra.';
+    elsif p_delivery_method = 'other' then
+        if length(trim(coalesce(p_delivery_method_other, ''))) not between 2 and 120 then
+            raise exception 'Describe la otra opción de entrega (entre 2 y 120 caracteres).';
+        end if;
+    elsif p_delivery_method is not null and p_delivery_method_other is not null then
+        raise exception 'El detalle adicional solo se admite para la opción Otra.';
     end if;
 
     if p_payment_proof_path is not null
@@ -565,13 +618,27 @@ begin
         ));
     end loop;
 
-    insert into public.orders (user_id, customer_name, customer_email, items, total, payment_proof_path)
+    insert into public.orders (
+        user_id,
+        customer_name,
+        customer_email,
+        items,
+        total,
+        delivery_method,
+        delivery_method_other,
+        payment_proof_path
+    )
     values (
         v_user_id,
         v_profile.full_name,
         v_profile.email,
         v_saved_items,
         v_total,
+        p_delivery_method,
+        case
+            when p_delivery_method = 'other' then trim(p_delivery_method_other)
+            else null
+        end,
         p_payment_proof_path
     )
     returning id into v_order_id;
@@ -580,8 +647,88 @@ begin
 end;
 $$;
 
-revoke all on function public.create_order(jsonb, text) from public;
-grant execute on function public.create_order(jsonb, text) to authenticated;
+revoke all on function public.create_order(jsonb, text, text, text) from public;
+grant execute on function public.create_order(jsonb, text, text, text) to authenticated;
+
+create table if not exists public.product_sales_tracking (
+    id boolean primary key default true check (id),
+    tracking_started_at timestamptz not null default now()
+);
+
+alter table public.product_sales_tracking enable row level security;
+
+insert into public.product_sales_tracking (id)
+values (true)
+on conflict (id) do nothing;
+
+create or replace function public.get_product_sales_ranking()
+returns table(product_id uuid, product_name text, units_sold bigint)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select product.id, product.name,
+           sum(
+               case
+                   when (order_item.value ->> 'quantity') ~ '^[0-9]+$'
+                       then (order_item.value ->> 'quantity')::bigint
+                   else 0::bigint
+               end
+           )::bigint as units_sold
+    from public.orders as order_record
+    cross join public.product_sales_tracking as tracking
+    cross join lateral pg_catalog.jsonb_array_elements(order_record.items) as order_item(value)
+    join public.products as product
+      on product.id::text = (order_item.value ->> 'product_id')
+    where order_record.status in ('accepted', 'delivered')
+      and tracking.id = true
+      and coalesce(order_record.accepted_at, order_record.created_at)
+          >= greatest(tracking.tracking_started_at, now() - interval '90 days')
+      and product.is_active = true
+    group by product.id, product.name
+    having sum(
+        case
+            when (order_item.value ->> 'quantity') ~ '^[0-9]+$'
+                then (order_item.value ->> 'quantity')::bigint
+            else 0::bigint
+        end
+    ) > 0
+    order by units_sold desc, product.name asc
+    limit 3;
+$$;
+
+revoke all on function public.get_product_sales_ranking() from public, anon, authenticated;
+grant execute on function public.get_product_sales_ranking() to anon, authenticated;
+
+create or replace function public.reset_product_sales_tracking()
+returns timestamptz
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    v_tracking_started_at timestamptz;
+begin
+    if not (select public.is_admin()) then
+        raise exception 'Solo un administrador puede reiniciar el seguimiento de ventas.';
+    end if;
+
+    update public.product_sales_tracking
+    set tracking_started_at = now()
+    where id = true
+    returning tracking_started_at into v_tracking_started_at;
+
+    if v_tracking_started_at is null then
+        raise exception 'No se encontró la configuración del seguimiento de ventas.';
+    end if;
+
+    return v_tracking_started_at;
+end;
+$$;
+
+revoke all on function public.reset_product_sales_tracking() from public, anon, authenticated;
+grant execute on function public.reset_product_sales_tracking() to authenticated;
 
 grant select on public.profiles to authenticated;
 grant update (access_status) on public.profiles to authenticated;
