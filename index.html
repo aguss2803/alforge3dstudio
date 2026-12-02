@@ -405,7 +405,7 @@
             <section class="bg-slate-900 p-4 rounded-xl border border-slate-700 space-y-4">
                 <div>
                     <h3 class="font-bold text-sm text-cyan-400">Ventas</h3>
-                    <p class="text-xs text-slate-400">Suma de pedidos aceptados y entregados por su importe final.</p>
+                    <p class="text-xs text-slate-400">Ventas de productos en pedidos aceptados y entregados; el envío se cotiza aparte.</p>
                 </div>
                 <div id="salesSummary" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
                 <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
@@ -432,7 +432,7 @@
                 <div class="bg-slate-900 p-4 rounded-xl border border-slate-700 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                            <h3 class="font-bold text-sm text-cyan-400">Pedidos por revisar</h3>
+                            <h3 class="font-bold text-sm text-cyan-400">Pedidos por cotizar</h3>
                             <p id="ordersRefreshStatus" class="text-[11px] text-slate-400" aria-live="polite">Actualización automática cada 20 segundos</p>
                         </div>
                         <button id="refreshOrdersButton" type="button" class="rounded-lg border border-cyan-700 px-3 py-1.5 text-xs font-semibold text-cyan-300 hover:bg-cyan-950">
@@ -440,6 +440,14 @@
                         </button>
                     </div>
                     <div id="pendingOrdersList" class="space-y-3 text-xs"></div>
+                </div>
+                <div class="bg-slate-900 p-4 rounded-xl border border-slate-700 space-y-3">
+                    <h3 class="font-bold text-sm text-amber-400">Cotización enviada · Pendiente de pago</h3>
+                    <div id="awaitingPaymentOrdersList" class="space-y-3 text-xs"></div>
+                </div>
+                <div class="bg-slate-900 p-4 rounded-xl border border-slate-700 space-y-3">
+                    <h3 class="font-bold text-sm text-violet-300">Comprobantes por verificar</h3>
+                    <div id="paymentSubmittedOrdersList" class="space-y-3 text-xs"></div>
                 </div>
                 <div class="bg-slate-900 p-4 rounded-xl border border-slate-700 space-y-3">
                     <div class="flex flex-wrap justify-between items-center gap-2">
@@ -647,16 +655,22 @@
             <div id="cartStatus" class="hidden rounded-lg border p-3 text-xs" role="status" aria-live="polite"></div>
             <div class="border-t border-slate-700 pt-3 space-y-3">
                 <div class="flex justify-between font-bold">
-                    <span>Total:</span>
+                    <span>Subtotal de productos:</span>
                     <span id="cartTotal">$0</span>
                 </div>
                 <div id="paymentSection" class="bg-slate-900 p-3 rounded-xl border border-slate-700 space-y-2 text-xs">
-                    <p class="font-semibold text-cyan-400">Método de pago a coordinar</p>
-                    <p class="text-slate-300">Después de revisar tu pedido, ALFORGE te contactará para confirmar el método de pago y compartir los datos correspondientes.</p>
+                    <p class="font-semibold text-cyan-400">Primero confirmamos el envío</p>
+                    <p class="text-slate-300">Envía tu pedido sin pagar. ALFORGE cotizará el envío y te mostrará el total final. Después podrás cargar el comprobante y la dirección completa desde “Mis pedidos”.</p>
                 </div>
                 <fieldset id="deliveryMethodOptions" class="rounded-xl border border-slate-700 bg-slate-900 p-3 space-y-2">
                     <legend class="px-1 text-xs font-semibold text-slate-100">¿Cómo prefieres recibir tu pedido?</legend>
-                    <p class="text-xs text-slate-300">Selecciona una opción. El costo del envío no está incluido y ALFORGE confirmará disponibilidad y precio antes de aceptar el pedido.</p>
+                    <p class="text-xs text-slate-300">Selecciona una opción y completa tu localidad y código postal para cotizar. El costo de envío todavía no está incluido.</p>
+                    <label class="block text-xs text-slate-300" for="deliveryCity">Localidad / ciudad
+                        <input required id="deliveryCity" type="text" maxlength="100" autocomplete="address-level2" placeholder="Ej.: Córdoba" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 p-2 text-xs text-slate-100">
+                    </label>
+                    <label class="block text-xs text-slate-300" for="deliveryPostalCode">Código postal
+                        <input required id="deliveryPostalCode" type="text" maxlength="12" autocomplete="postal-code" placeholder="Ej.: X5000" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 p-2 text-xs text-slate-100">
+                    </label>
                     <label class="flex items-start gap-2 text-xs text-slate-200">
                         <input required type="radio" name="deliveryMethod" value="cordoba_google_moto" class="mt-0.5 shrink-0 accent-cyan-500">
                         <span>Google Moto (Córdoba)</span>
@@ -1028,6 +1042,7 @@
             document.getElementById('deliveryFilter').addEventListener('change', renderPedidosAdmin);
             document.getElementById('refreshOrdersButton').addEventListener('click', actualizarPedidosAdmin);
             document.getElementById('adminPanel').addEventListener('click', gestionarAccionAdmin);
+            document.getElementById('myOrdersList').addEventListener('submit', enviarComprobantePago);
             document.getElementById('resetSalesTrackingButton').addEventListener('click', reiniciarSeguimientoVentas);
             document.getElementById('notificationList').addEventListener('click', gestionarNotificacion);
             document.getElementById('notificationToggle').addEventListener('click', () => alternarPanelNotificaciones());
@@ -1920,15 +1935,24 @@
                 mostrarEstadoCarrito("Describe la otra opción de entrega con entre 2 y 120 caracteres.");
                 return;
             }
+            const localidad = document.getElementById('deliveryCity').value.trim();
+            const codigoPostal = document.getElementById('deliveryPostalCode').value.trim();
+            if (localidad.length < 2 || localidad.length > 100 || codigoPostal.length < 3 || codigoPostal.length > 12) {
+                mostrarEstadoCarrito("Indica una localidad de 2 a 100 caracteres y un código postal de 3 a 12 caracteres.");
+                return;
+            }
             try {
                 const { error } = await supabaseClient.rpc('create_order', {
                     order_items: carrito.map(item => ({ product_id: item.product_id, quantity: item.quantity })),
                     p_delivery_method: metodoEntrega,
                     p_delivery_method_other: metodoEntrega === 'other' ? detalleEntrega : null,
-                    p_payment_proof_path: null
+                    p_delivery_city: localidad,
+                    p_delivery_postal_code: codigoPostal
                 });
                 if (error) throw error;
                 carrito = [];
+                document.getElementById('deliveryCity').value = '';
+                document.getElementById('deliveryPostalCode').value = '';
                 document.querySelectorAll('input[name="deliveryMethod"]').forEach(radio => { radio.checked = false; });
                 document.getElementById('deliveryMethodOther').value = '';
                 actualizarCampoEntrega();
@@ -2330,12 +2354,19 @@
             const temporizador = pedido.status === 'accepted' && fechaTemporizador
                 ? `<span data-countdown-date="${escaparHtml(fechaTemporizador)}">${escaparHtml(textoTemporizador(fechaTemporizador))}</span>`
                 : '';
+            const ubicacion = [pedido.delivery_city, pedido.delivery_postal_code].filter(Boolean).map(escaparHtml).join(' · ');
+            const cotizacion = pedido.shipping_cost !== null && pedido.shipping_cost !== undefined
+                ? `<p><strong>Envío:</strong> ${formatoPrecio(pedido.shipping_cost)} · <strong>Total final:</strong> ${formatoPrecio(Number(pedido.total) + Number(pedido.shipping_cost))}</p>`
+                : '';
             return `<article class="bg-slate-800 p-3 rounded space-y-2">
                 <p><strong>Cliente:</strong> ${escaparHtml(pedido.customer_name)} (${escaparHtml(pedido.customer_email)})</p>
                 <ul class="list-disc pl-5 text-slate-300">${productos}</ul>
-                <p><strong>Total:</strong> ${formatoPrecio(pedido.total)} · <span class="text-slate-400">${fechaLegible(pedido.created_at)}</span></p>
+                <p><strong>Subtotal de productos:</strong> ${formatoPrecio(pedido.total)} · <span class="text-slate-400">${fechaLegible(pedido.created_at)}</span></p>
                 <p><strong>Entrega solicitada:</strong> ${escaparHtml(metodoEntrega)}</p>
-                ${pedido.status === 'pending' && pedido.delivery_method ? '<p class="text-amber-300">Confirma disponibilidad y costo del envío antes de aceptar; no están incluidos en el total.</p>' : ''}
+                ${ubicacion ? `<p><strong>Localidad / código postal:</strong> ${ubicacion}</p>` : ''}
+                ${pedido.delivery_address ? `<p><strong>Dirección completa:</strong> ${escaparHtml(pedido.delivery_address)}</p>` : ''}
+                ${cotizacion}
+                ${pedido.status === 'pending' ? '<p class="text-amber-300">Define el costo de envío y envía la cotización. El cliente pagará después.</p>' : ''}
                 ${comprobante}
                 ${fechaEntrega ? `<p><strong>Fecha estimada:</strong> ${escaparHtml(fechaEntrega)}${temporizador}</p>` : ''}
                 ${pedido.rejection_reason ? `<p class="text-red-300"><strong>Motivo:</strong> ${escaparHtml(pedido.rejection_reason)}</p>` : ''}
@@ -2346,6 +2377,8 @@
         async function renderPedidosAdmin() {
             const listas = {
                 pending: document.getElementById('pendingOrdersList'),
+                awaiting_payment: document.getElementById('awaitingPaymentOrdersList'),
+                payment_submitted: document.getElementById('paymentSubmittedOrdersList'),
                 accepted: document.getElementById('acceptedOrdersList'),
                 rejected: document.getElementById('rejectedOrdersList'),
                 delivered: document.getElementById('deliveredOrdersList')
@@ -2353,7 +2386,7 @@
             const filtro = document.getElementById('deliveryFilter').value;
             Object.values(listas).forEach(lista => lista.innerHTML = '');
             try {
-                const agrupados = { pending: [], accepted: [], rejected: [], delivered: [] };
+                const agrupados = Object.fromEntries(Object.keys(listas).map(estado => [estado, []]));
                 pedidosAdmin.forEach(pedido => {
                     if (pedido.status === 'accepted' && filtro !== 'all' && fechaEntregaISO(pedido)) {
                         const hoy = new Date();
@@ -2370,23 +2403,51 @@
                     const tarjetas = await Promise.all(agrupados[estado].map(async pedido => {
                         let acciones = '';
                         if (pedido.status === 'pending') {
+                            acciones = `<label class="block">Costo de envío (0 si es gratis)<input type="number" min="0" step="0.01" data-shipping-for="${pedido.id}" class="mt-1 w-full bg-slate-900 border border-slate-700 p-2 rounded" placeholder="ARS"></label>
+                                <div class="flex flex-wrap gap-2"><button data-order-action="quote" data-id="${pedido.id}" class="bg-cyan-600 text-white font-bold px-3 py-1 rounded">Enviar cotización</button><button data-order-action="rejected" data-id="${pedido.id}" class="bg-red-600 text-white font-bold px-3 py-1 rounded">Rechazar pedido</button></div>
+                                <textarea data-reason-for="${pedido.id}" placeholder="Motivo obligatorio si se rechaza" class="w-full bg-slate-900 border border-slate-700 p-2 rounded"></textarea>`;
+                        } else if (pedido.status === 'awaiting_payment') {
+                            acciones = `<p class="text-amber-300">Esperando comprobante y dirección completa del cliente.</p>
+                                <button data-order-action="rejected" data-id="${pedido.id}" class="bg-red-600 text-white font-bold px-3 py-1 rounded">Rechazar pedido</button>
+                                <textarea data-reason-for="${pedido.id}" placeholder="Motivo obligatorio si se rechaza" class="w-full bg-slate-900 border border-slate-700 p-2 rounded"></textarea>`;
+                        } else if (pedido.status === 'payment_submitted') {
                             acciones = `<label class="block">Fecha estimada de entrega<input type="date" min="${fechaHoyISO()}" data-date-for="${pedido.id}" class="mt-1 w-full bg-slate-900 border border-slate-700 p-2 rounded"></label>
-                                <div class="flex flex-wrap gap-2"><button data-order-action="accepted" data-id="${pedido.id}" class="bg-emerald-600 text-white font-bold px-3 py-1 rounded">Aceptar pedido</button><button data-order-action="rejected" data-id="${pedido.id}" class="bg-red-600 text-white font-bold px-3 py-1 rounded">Rechazar pedido</button></div>
+                                <div class="flex flex-wrap gap-2"><button data-order-action="accepted" data-id="${pedido.id}" class="bg-emerald-600 text-white font-bold px-3 py-1 rounded">Verificar pago y poner en preparación</button><button data-order-action="rejected" data-id="${pedido.id}" class="bg-red-600 text-white font-bold px-3 py-1 rounded">Rechazar pedido</button></div>
                                 <textarea data-reason-for="${pedido.id}" placeholder="Motivo obligatorio si se rechaza" class="w-full bg-slate-900 border border-slate-700 p-2 rounded"></textarea>`;
                         } else if (pedido.status === 'accepted') {
+                            const accionRevision = pedido.payment_proof_path && pedido.shipping_cost !== null && pedido.shipping_quoted_at
+                                ? `<button data-order-action="payment_submitted" data-id="${pedido.id}" class="bg-amber-600 text-white font-bold px-3 py-1 rounded">Volver a revisar pago</button>`
+                                : '';
                             acciones = `<button data-order-action="delivered" data-id="${pedido.id}" class="bg-emerald-600 text-white font-bold px-3 py-1 rounded">Marcar como entregado</button>
-                                <button data-order-action="pending" data-id="${pedido.id}" class="bg-amber-600 text-white font-bold px-3 py-1 rounded">Volver a pendiente</button>
+                                ${accionRevision}
                                 <button data-order-action="delete" data-id="${pedido.id}" class="bg-red-700 text-white font-bold px-3 py-1 rounded">Eliminar pedido</button>`;
                         } else if (pedido.status === 'rejected') {
-                            acciones = `<button data-order-action="pending" data-id="${pedido.id}" class="bg-amber-600 text-white font-bold px-3 py-1 rounded">Volver a pendiente</button>
+                            const puedeVolverARevision = pedido.payment_proof_path && pedido.shipping_cost !== null && pedido.shipping_quoted_at;
+                            const puedeVolverACotizar = !pedido.payment_proof_path;
+                            acciones = `${puedeVolverARevision
+                                ? `<button data-order-action="payment_submitted" data-id="${pedido.id}" class="bg-amber-600 text-white font-bold px-3 py-1 rounded">Volver a revisar pago</button>`
+                                : puedeVolverACotizar
+                                    ? `<button data-order-action="pending" data-id="${pedido.id}" class="bg-amber-600 text-white font-bold px-3 py-1 rounded">Volver a cotizar</button>`
+                                    : ''}
                                 <button data-order-action="delete" data-id="${pedido.id}" class="bg-red-700 text-white font-bold px-3 py-1 rounded">Eliminar pedido</button>`;
                         } else if (pedido.status === 'delivered') {
-                            acciones = `<button data-order-action="pending" data-id="${pedido.id}" class="bg-amber-600 text-white font-bold px-3 py-1 rounded">Volver a pendiente</button>
+                            const accionRevision = pedido.payment_proof_path && pedido.shipping_cost !== null && pedido.shipping_quoted_at
+                                ? `<button data-order-action="payment_submitted" data-id="${pedido.id}" class="bg-amber-600 text-white font-bold px-3 py-1 rounded">Reabrir para revisar pago</button>`
+                                : '';
+                            acciones = `${accionRevision}
                                 <button data-order-action="delete" data-id="${pedido.id}" class="bg-red-700 text-white font-bold px-3 py-1 rounded">Eliminar pedido</button>`;
                         }
                         return renderTarjetaPedido(pedido, acciones);
                     }));
-                    lista.innerHTML = tarjetas.join('') || `<p class="text-slate-500">No hay pedidos ${estado === 'pending' ? 'por revisar' : estado === 'accepted' ? 'pendientes de entrega para este filtro' : estado === 'rejected' ? 'rechazados' : 'entregados'}.</p>`;
+                    const vacios = {
+                        pending: 'por cotizar',
+                        awaiting_payment: 'pendientes de pago',
+                        payment_submitted: 'con comprobante por verificar',
+                        accepted: 'pendientes de entrega para este filtro',
+                        rejected: 'rechazados',
+                        delivered: 'entregados'
+                    };
+                    lista.innerHTML = tarjetas.join('') || `<p class="text-slate-500">No hay pedidos ${vacios[estado]}.</p>`;
                 }
                 actualizarTemporizadores();
             } catch (error) {
@@ -2434,36 +2495,84 @@
                         erroresActualizacion.length ? "error" : "success");
                         return;
                     }
-                    if (estado === 'pending' && !window.confirm("¿Volver este pedido a pendiente? Se borrarán la fecha estimada y el motivo anterior, y se notificará al cliente.")) return;
-                    const cambios = { status: estado };
-                    if (estado === 'accepted') {
-                        const fecha = document.querySelector(`[data-date-for="${id}"]`).value;
-                        if (!fecha || fecha < fechaHoyISO()) {
-                            mostrarEstado("Indica una fecha estimada de hoy o futura antes de aceptar el pedido.", "error");
+                    if (estado === 'quote') {
+                        const campoCosto = document.querySelector(`[data-shipping-for="${id}"]`);
+                        const costoEnvio = Number(campoCosto.value);
+                        if (campoCosto.value.trim() === '' || !Number.isFinite(costoEnvio) || costoEnvio < 0 || costoEnvio > 9999999999.99) {
+                            mostrarEstado("Indica un costo de envío válido (0 o más).", "error");
                             return;
                         }
-                        cambios.delivery_date = fecha;
-                        cambios.delivery_deadline = null;
-                        cambios.rejection_reason = null;
-                    } else if (estado === 'rejected') {
-                        const motivo = document.querySelector(`[data-reason-for="${id}"]`).value.trim();
-                        if (!motivo) {
-                            mostrarEstado("Escribe el motivo obligatorio para rechazar el pedido.", "error");
-                            return;
+                        const { data, error } = await supabaseClient.from('orders')
+                            .update({
+                                status: 'awaiting_payment',
+                                shipping_cost: costoEnvio,
+                                shipping_quoted_at: new Date().toISOString(),
+                                rejection_reason: null
+                            })
+                            .eq('id', id)
+                            .eq('status', 'pending')
+                            .select('id')
+                            .maybeSingle();
+                        if (error) throw error;
+                        if (!data) throw new Error("El pedido ya no está pendiente de cotización. Actualiza la lista.");
+                    } else {
+                        if (['pending', 'payment_submitted'].includes(estado) &&
+                            !window.confirm(estado === 'pending'
+                                ? "¿Volver este pedido a cotización? Se borrarán la cotización anterior y el motivo de rechazo."
+                                : "¿Volver este pedido a revisión del comprobante? Se borrará la fecha de entrega y se notificará al cliente.")) return;
+
+                        const cambios = { status: estado };
+                        if (estado === 'accepted') {
+                            if (pedido?.status !== 'payment_submitted' || !pedido.payment_proof_path || pedido.shipping_cost === null) {
+                                mostrarEstado("Solo puedes poner en preparación un pedido cotizado con comprobante enviado.", "error");
+                                return;
+                            }
+                            const fecha = document.querySelector(`[data-date-for="${id}"]`).value;
+                            if (!fecha || fecha < fechaHoyISO()) {
+                                mostrarEstado("Indica una fecha estimada de hoy o futura antes de verificar el pago.", "error");
+                                return;
+                            }
+                            cambios.delivery_date = fecha;
+                            cambios.delivery_deadline = null;
+                            cambios.rejection_reason = null;
+                        } else if (estado === 'rejected') {
+                            const campoMotivo = document.querySelector(`[data-reason-for="${id}"]`);
+                            const motivo = campoMotivo.value.trim();
+                            if (!motivo) {
+                                mostrarEstado("Escribe el motivo obligatorio para rechazar el pedido.", "error");
+                                return;
+                            }
+                            cambios.rejection_reason = motivo;
+                            cambios.delivery_deadline = null;
+                            cambios.delivery_date = null;
+                        } else if (estado === 'pending') {
+                            cambios.delivery_date = null;
+                            cambios.delivery_deadline = null;
+                            cambios.rejection_reason = null;
+                            cambios.shipping_cost = null;
+                            cambios.shipping_quoted_at = null;
+                            cambios.payment_proof_path = null;
+                            cambios.payment_submitted_at = null;
+                        } else if (estado === 'payment_submitted') {
+                            if (!pedido?.payment_proof_path || pedido.shipping_cost === null || !pedido.shipping_quoted_at) {
+                                mostrarEstado("No se puede volver a revisión: el pedido no tiene una cotización y un comprobante.", "error");
+                                return;
+                            }
+                            cambios.delivery_date = null;
+                            cambios.delivery_deadline = null;
+                            cambios.rejection_reason = null;
                         }
-                        cambios.rejection_reason = motivo;
-                        cambios.delivery_deadline = null;
-                        cambios.delivery_date = null;
-                    } else if (estado === 'pending') {
-                        cambios.delivery_date = null;
-                        cambios.delivery_deadline = null;
-                        cambios.rejection_reason = null;
+                        const { data, error } = await supabaseClient.from('orders').update(cambios)
+                            .eq('id', id)
+                            .eq('status', pedido.status)
+                            .select('id')
+                            .maybeSingle();
+                        if (error) throw error;
+                        if (!data) throw new Error("El pedido cambió desde la última actualización. Actualiza la lista e inténtalo otra vez.");
                     }
-                    const { error } = await supabaseClient.from('orders').update(cambios).eq('id', id);
-                    if (error) throw error;
                 }
                 await cargarDatosAdmin();
-                if (boton.dataset.orderAction) {
+                if (['accepted', 'delivered', 'payment_submitted', 'pending', 'rejected'].includes(boton.dataset.orderAction)) {
                     try {
                         const rankingActualizado = await cargarProductos();
                         if (!rankingActualizado) {
@@ -2501,14 +2610,25 @@
                 return true;
             }
             const tarjetas = await Promise.all(data.map(async pedido => {
-                const estados = { pending: 'Pendiente de revisión', accepted: 'Pendiente de entrega', rejected: 'Rechazado', delivered: 'Entregado' };
+                const estados = {
+                    pending: 'Esperando cotización de envío',
+                    awaiting_payment: 'Pendiente de pago',
+                    payment_submitted: 'Comprobante en verificación',
+                    accepted: 'En preparación',
+                    rejected: 'Rechazado',
+                    delivered: 'Entregado'
+                };
                 const mensaje = pedido.status === 'accepted'
-                    ? `Pedido aceptado. Fecha estimada de entrega: ${escaparHtml(fechaPedidoLegible(pedido))}.`
+                    ? `Pago verificado. Estamos preparando tu pedido. Fecha estimada: ${escaparHtml(fechaPedidoLegible(pedido))}.`
                     : pedido.status === 'rejected'
-                        ? `Pedido rechazado. Motivo: ${escaparHtml(pedido.rejection_reason)}`
+                        ? `Pedido rechazado. Motivo: ${escaparHtml(pedido.rejection_reason || 'No se indicó un motivo.')}`
                         : pedido.status === 'delivered'
                             ? 'El pedido figura como entregado.'
-                            : 'El pedido fue recibido y está pendiente de revisión.';
+                            : pedido.status === 'awaiting_payment'
+                                ? 'Ya tienes la cotización. Coordina el pago con ALFORGE y envía el comprobante junto con la dirección completa.'
+                                : pedido.status === 'payment_submitted'
+                                    ? 'Recibimos tu comprobante. El pedido pasará a preparación cuando el administrador verifique el pago.'
+                                    : 'Recibimos tu pedido. Te enviaremos la cotización del envío antes de solicitar el pago.';
                 const enlaceComprobante = pedido.payment_proof_path ? await urlComprobante(pedido.payment_proof_path) : null;
                 const comprobante = enlaceComprobante
                     ? `<p><a href="${escaparHtml(enlaceComprobante)}" target="_blank" rel="noopener noreferrer" class="text-cyan-300 underline"><img src="${escaparHtml(enlaceComprobante)}" alt="Comprobante enviado" class="max-h-40 max-w-full rounded object-contain">Ver comprobante enviado</a></p>`
@@ -2518,20 +2638,94 @@
                 const temporizador = pedido.status === 'accepted' && fecha
                     ? `<p class="text-xs text-slate-400">Temporizador estimado<span data-countdown-date="${escaparHtml(fecha)}">${escaparHtml(textoTemporizador(fecha))}</span></p>`
                     : '';
+                const cotizacion = pedido.shipping_cost !== null && pedido.shipping_cost !== undefined
+                    ? `<p>Envío: ${formatoPrecio(pedido.shipping_cost)}</p><p class="font-bold text-cyan-200">Total final: ${formatoPrecio(Number(pedido.total) + Number(pedido.shipping_cost))}</p>`
+                    : `<p>Subtotal de productos: ${formatoPrecio(pedido.total)}</p>`;
+                const formularioComprobante = pedido.status === 'awaiting_payment'
+                    ? `<form data-payment-form data-order-id="${pedido.id}" class="space-y-2 rounded-lg border border-cyan-800 bg-slate-800 p-3">
+                        <label class="block text-xs text-slate-300">Dirección completa de entrega
+                            <input required name="deliveryAddress" type="text" maxlength="240" autocomplete="street-address" placeholder="Calle, número, piso/departamento" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-xs text-slate-100">
+                        </label>
+                        <label class="block text-xs text-slate-300">Comprobante de pago (JPG, PNG o WebP · máximo 5 MB)
+                            <input required name="paymentProof" type="file" accept="image/jpeg,image/png,image/webp" class="mt-1 block w-full text-xs text-slate-300 file:mr-2 file:rounded file:border-0 file:bg-slate-700 file:px-3 file:py-1 file:text-cyan-200">
+                        </label>
+                        <button type="submit" class="rounded-lg bg-cyan-500 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-cyan-400">Enviar comprobante</button>
+                    </form>`
+                    : '';
+                const destino = [pedido.delivery_city, pedido.delivery_postal_code].filter(Boolean).map(escaparHtml).join(' · ');
                 return `<article class="bg-slate-900 p-4 rounded-xl border border-slate-700 space-y-2">
                     <p><strong>Pedido del ${fechaLegible(pedido.created_at)}</strong> · Estado: ${estados[pedido.status] || escaparHtml(pedido.status)}</p>
                     <p class="text-cyan-200">${mensaje}</p>
                     ${temporizador}
                     <ul class="list-disc pl-5 text-slate-300">${(pedido.items || []).map(item => `<li>${escaparHtml(item.product_name)} × ${Number(item.quantity)} — ${formatoPrecio(item.subtotal)}</li>`).join('')}</ul>
-                    <p class="font-bold">Total: ${formatoPrecio(pedido.total)}</p>
+                    ${cotizacion}
                     <p><strong>Entrega solicitada:</strong> ${escaparHtml(metodoEntrega)}</p>
-                    ${pedido.delivery_method && pedido.status === 'pending' ? '<p class="text-amber-300">Disponibilidad y costo del envío pendientes de confirmación.</p>' : ''}
+                    ${destino ? `<p><strong>Localidad / código postal:</strong> ${destino}</p>` : ''}
                     ${comprobante}
+                    ${formularioComprobante}
                 </article>`;
             }));
             contenedor.innerHTML = tarjetas.join('');
             actualizarTemporizadores();
             return true;
+        }
+
+        async function enviarComprobantePago(evento) {
+            const formulario = evento.target.closest('form[data-payment-form]');
+            if (!formulario) return;
+            evento.preventDefault();
+            if (!supabaseClient || !perfilActual || perfilActual.access_status !== 'approved') {
+                mostrarEstado("Inicia sesión con una cuenta autorizada para enviar el comprobante.", "error");
+                return;
+            }
+
+            const pedidoId = formulario.dataset.orderId;
+            const archivo = formulario.elements.paymentProof.files[0];
+            const direccion = formulario.elements.deliveryAddress.value.trim();
+            const tiposPermitidos = {
+                'image/jpeg': 'jpg',
+                'image/png': 'png',
+                'image/webp': 'webp'
+            };
+            if (!archivo || !tiposPermitidos[archivo.type] || archivo.size > 5 * 1024 * 1024) {
+                mostrarEstado("Selecciona una imagen JPG, PNG o WebP de hasta 5 MB.", "error");
+                return;
+            }
+            if (direccion.length < 5 || direccion.length > 240) {
+                mostrarEstado("Indica una dirección completa de entre 5 y 240 caracteres.", "error");
+                return;
+            }
+
+            const identificadorArchivo = window.crypto?.randomUUID
+                ? window.crypto.randomUUID()
+                : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+            const rutaComprobante = `${perfilActual.id}/${pedidoId}/${identificadorArchivo}.${tiposPermitidos[archivo.type]}`;
+            try {
+                const { error: errorSubida } = await supabaseClient.storage.from('order-proofs')
+                    .upload(rutaComprobante, archivo, { contentType: archivo.type, upsert: false });
+                if (errorSubida) throw errorSubida;
+
+                const { error: errorEnvio } = await supabaseClient.rpc('submit_order_payment_proof', {
+                    p_order_id: pedidoId,
+                    p_proof_path: rutaComprobante,
+                    p_delivery_address: direccion
+                });
+                if (errorEnvio) {
+                    const { error: errorLimpieza } = await supabaseClient.storage.from('order-proofs').remove([rutaComprobante]);
+                    throw new Error(errorLimpieza
+                        ? `${errorEnvio.message} No se pudo retirar el archivo cargado: ${errorLimpieza.message}`
+                        : errorEnvio.message);
+                }
+
+                if (!await cargarMisPedidos()) return;
+                if (!await cargarNotificaciones()) {
+                    mostrarEstado("Comprobante enviado y pedido actualizado, pero no se pudieron refrescar las notificaciones.", "error");
+                    return;
+                }
+                mostrarEstado("Comprobante enviado. El pedido pasará a preparación después de verificar el pago.", "success");
+            } catch (error) {
+                mostrarEstado(`No se pudo enviar el comprobante: ${error.message}`, "error");
+            }
         }
 
         function alternarPanelNotificaciones(abrir) {

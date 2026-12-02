@@ -114,16 +114,39 @@ create table if not exists public.orders (
     customer_email text not null,
     items jsonb not null check (jsonb_typeof(items) = 'array'),
     total numeric(12, 2) not null check (total >= 0),
-    status text not null default 'pending'
-        check (status in ('pending', 'accepted', 'rejected', 'delivered')),
+    status text not null default 'pending',
     delivery_deadline timestamptz,
     delivery_date date,
     delivery_method text,
     delivery_method_other text,
+    delivery_city text,
+    delivery_postal_code text,
+    delivery_address text,
+    shipping_cost numeric(12, 2),
+    shipping_quoted_at timestamptz,
     accepted_at timestamptz,
     payment_proof_path text,
+    payment_submitted_at timestamptz,
     rejection_reason text,
     created_at timestamptz not null default now(),
+    constraint orders_valid_status check (
+        status in ('pending', 'awaiting_payment', 'payment_submitted', 'accepted', 'rejected', 'delivered')
+    ),
+    constraint valid_shipping_cost check (shipping_cost is null or shipping_cost >= 0),
+    constraint valid_shipping_quote check (
+        (
+            status not in ('awaiting_payment', 'payment_submitted')
+            or (shipping_cost is not null and shipping_quoted_at is not null)
+        )
+        and (
+            status <> 'payment_submitted'
+            or (
+                payment_proof_path is not null
+                and payment_submitted_at is not null
+                and length(trim(coalesce(delivery_address, ''))) between 5 and 240
+            )
+        )
+    ),
     constraint valid_order_resolution check (
         (status = 'accepted' and delivery_deadline is not null)
         or status <> 'accepted'
@@ -148,8 +171,38 @@ alter table public.products add constraint products_has_media check (
 alter table public.orders add column if not exists delivery_date date;
 alter table public.orders add column if not exists delivery_method text;
 alter table public.orders add column if not exists delivery_method_other text;
+alter table public.orders add column if not exists delivery_city text;
+alter table public.orders add column if not exists delivery_postal_code text;
+alter table public.orders add column if not exists delivery_address text;
+alter table public.orders add column if not exists shipping_cost numeric(12, 2);
+alter table public.orders add column if not exists shipping_quoted_at timestamptz;
 alter table public.orders add column if not exists accepted_at timestamptz;
 alter table public.orders add column if not exists payment_proof_path text;
+alter table public.orders add column if not exists payment_submitted_at timestamptz;
+alter table public.orders drop constraint if exists orders_status_check;
+alter table public.orders drop constraint if exists orders_valid_status;
+alter table public.orders add constraint orders_valid_status check (
+    status in ('pending', 'awaiting_payment', 'payment_submitted', 'accepted', 'rejected', 'delivered')
+);
+alter table public.orders drop constraint if exists valid_shipping_cost;
+alter table public.orders add constraint valid_shipping_cost check (
+    shipping_cost is null or shipping_cost >= 0
+);
+alter table public.orders drop constraint if exists valid_shipping_quote;
+alter table public.orders add constraint valid_shipping_quote check (
+    (
+        status not in ('awaiting_payment', 'payment_submitted')
+        or (shipping_cost is not null and shipping_quoted_at is not null)
+    )
+    and (
+        status <> 'payment_submitted'
+        or (
+            payment_proof_path is not null
+            and payment_submitted_at is not null
+            and length(trim(coalesce(delivery_address, ''))) between 5 and 240
+        )
+    )
+);
 alter table public.orders drop constraint if exists valid_delivery_method;
 alter table public.orders add constraint valid_delivery_method check (
     delivery_method is null
@@ -597,7 +650,7 @@ declare
 begin
     if tg_op = 'INSERT' then
         insert into public.notifications (user_id, order_id, title, message)
-        values (new.user_id, new.id, 'Pedido recibido', 'Recibimos tu pedido y está pendiente de revisión.');
+        values (new.user_id, new.id, 'Pedido recibido', 'Recibimos tu pedido. Te enviaremos la cotización del envío antes de solicitar el pago.');
         return new;
     end if;
 
@@ -608,9 +661,25 @@ begin
     end if;
 
     if new.status is distinct from old.status then
-        if new.status = 'accepted' then
-            v_title := 'Pedido aceptado';
-            v_message := 'Tu pedido fue aceptado. Fecha estimada de entrega: ' ||
+        if new.status = 'awaiting_payment' then
+            v_title := 'Cotización de envío disponible';
+            v_message := 'El envío cuesta ' || to_char(new.shipping_cost, 'FM9999999990.00') ||
+                ' ARS. El total del pedido es ' ||
+                to_char(new.total + new.shipping_cost, 'FM9999999990.00') ||
+                ' ARS. Revisa Mis pedidos, coordina el pago con ALFORGE y envía el comprobante junto con la dirección completa.';
+        elsif new.status = 'payment_submitted' then
+            v_title := 'Comprobante recibido';
+            v_message := 'Recibimos tu comprobante. El pedido quedará en preparación cuando el administrador verifique el pago.';
+            insert into public.notifications (user_id, order_id, title, message)
+            values (new.user_id, new.id, v_title, v_message);
+            insert into public.notifications (user_id, order_id, title, message)
+            select id, new.id, 'Comprobante de pago recibido', 'Hay un comprobante para verificar antes de preparar el pedido.'
+            from public.profiles
+            where is_admin and id <> new.user_id;
+            return new;
+        elsif new.status = 'accepted' then
+            v_title := 'Pago verificado · En preparación';
+            v_message := 'Verificamos tu pago y comenzamos a preparar el pedido. Fecha estimada de entrega: ' ||
                 to_char(coalesce(new.delivery_date, new.delivery_deadline::date), 'DD/MM/YYYY') || '.';
         elsif new.status = 'rejected' then
             v_title := 'Pedido rechazado';
@@ -620,7 +689,7 @@ begin
             v_message := 'El administrador marcó tu pedido como entregado.';
         else
             v_title := 'Pedido actualizado';
-            v_message := 'Tu pedido volvió al estado pendiente de revisión.';
+            v_message := 'El estado de tu pedido fue actualizado.';
         end if;
 
         insert into public.notifications (user_id, order_id, title, message)
@@ -635,6 +704,95 @@ create trigger notify_order_changes_trigger
 after insert or update or delete on public.orders
 for each row execute function public.notify_order_changes();
 revoke all on function public.notify_order_changes() from public, anon, authenticated;
+
+create or replace function public.validate_order_workflow()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    if tg_op = 'INSERT' then
+        if new.status <> 'pending' then
+            raise exception 'Los pedidos nuevos deben iniciar pendientes de cotización.';
+        end if;
+        return new;
+    end if;
+
+    if new.status is distinct from old.status then
+        case new.status
+            when 'awaiting_payment' then
+                if old.status <> 'pending' then
+                    raise exception 'Solo se puede cotizar un pedido pendiente.';
+                end if;
+            when 'payment_submitted' then
+                if old.status not in ('awaiting_payment', 'accepted', 'rejected', 'delivered') then
+                    raise exception 'El estado del pedido no permite revisar un comprobante.';
+                end if;
+                if new.shipping_cost is null
+                   or new.shipping_quoted_at is null
+                   or new.payment_proof_path is null
+                   or new.payment_submitted_at is null
+                   or length(trim(coalesce(new.delivery_address, ''))) not between 5 and 240 then
+                    raise exception 'Se requiere una cotización, comprobante y dirección válidos.';
+                end if;
+                if split_part(new.payment_proof_path, '/', 1) is distinct from new.user_id::text then
+                    raise exception 'El comprobante debe pertenecer al cliente del pedido.';
+                end if;
+                if old.status = 'awaiting_payment'
+                   and (
+                       split_part(new.payment_proof_path, '/', 2) is distinct from new.id::text
+                   ) then
+                    raise exception 'El comprobante debe estar guardado en la carpeta de este pedido.';
+                end if;
+                if not exists (
+                    select 1
+                    from storage.objects
+                    where bucket_id = 'order-proofs'
+                      and name = new.payment_proof_path
+                ) then
+                    raise exception 'No se encontró el comprobante de pago almacenado.';
+                end if;
+            when 'accepted' then
+                if old.status <> 'payment_submitted'
+                   or old.payment_proof_path is null
+                   or old.shipping_cost is null
+                   or old.shipping_quoted_at is null
+                   or new.payment_proof_path is distinct from old.payment_proof_path
+                   or new.shipping_cost is distinct from old.shipping_cost
+                   or new.shipping_quoted_at is distinct from old.shipping_quoted_at then
+                    raise exception 'Verifica el comprobante de pago antes de poner el pedido en preparación.';
+                end if;
+            when 'delivered' then
+                if old.status <> 'accepted' then
+                    raise exception 'Solo se puede entregar un pedido en preparación.';
+                end if;
+            when 'rejected' then
+                if old.status not in ('pending', 'awaiting_payment', 'payment_submitted') then
+                    raise exception 'El estado del pedido no permite rechazarlo.';
+                end if;
+            when 'pending' then
+                if old.status <> 'rejected'
+                   or new.shipping_cost is not null
+                   or new.shipping_quoted_at is not null
+                   or new.payment_proof_path is not null
+                   or new.payment_submitted_at is not null then
+                    raise exception 'Solo se puede volver a cotizar un pedido rechazado sin comprobante.';
+                end if;
+            else
+                raise exception 'Transición de estado de pedido no válida.';
+        end case;
+    end if;
+
+    return new;
+end;
+$$;
+
+drop trigger if exists validate_order_workflow_trigger on public.orders;
+create trigger validate_order_workflow_trigger
+before insert or update on public.orders
+for each row execute function public.validate_order_workflow();
+revoke all on function public.validate_order_workflow() from public, anon, authenticated;
 
 create or replace function public.set_order_accepted_at()
 returns trigger
@@ -672,11 +830,14 @@ revoke all on function public.set_order_accepted_at() from public, anon, authent
 
 drop function if exists public.create_order(jsonb);
 drop function if exists public.create_order(jsonb, text);
+drop function if exists public.create_order(jsonb, text, text, text);
+drop function if exists public.create_order(jsonb, text, text, text, text);
 create or replace function public.create_order(
     order_items jsonb,
-    p_payment_proof_path text default null,
-    p_delivery_method text default null,
-    p_delivery_method_other text default null
+    p_delivery_method text,
+    p_delivery_method_other text,
+    p_delivery_city text,
+    p_delivery_postal_code text
 )
 returns uuid
 language plpgsql
@@ -698,8 +859,8 @@ begin
         raise exception 'Debes iniciar sesión para realizar un pedido.';
     end if;
 
-    if p_delivery_method is not null
-       and p_delivery_method not in (
+    if p_delivery_method is null
+       or p_delivery_method not in (
            'cordoba_google_moto',
            'cordoba_delivery',
            'national_via_cargo',
@@ -709,19 +870,17 @@ begin
         raise exception 'Selecciona un método de entrega válido.';
     end if;
 
-    if p_delivery_method is null and p_delivery_method_other is not null then
-        raise exception 'El detalle adicional requiere seleccionar Otra.';
-    elsif p_delivery_method = 'other' then
+    if p_delivery_method = 'other' then
         if length(trim(coalesce(p_delivery_method_other, ''))) not between 2 and 120 then
             raise exception 'Describe la otra opción de entrega (entre 2 y 120 caracteres).';
         end if;
-    elsif p_delivery_method is not null and p_delivery_method_other is not null then
+    elsif p_delivery_method_other is not null then
         raise exception 'El detalle adicional solo se admite para la opción Otra.';
     end if;
 
-    if p_payment_proof_path is not null
-       and split_part(p_payment_proof_path, '/', 1) <> v_user_id::text then
-        raise exception 'El comprobante no pertenece a tu cuenta.';
+    if length(trim(coalesce(p_delivery_city, ''))) not between 2 and 100
+       or length(trim(coalesce(p_delivery_postal_code, ''))) not between 3 and 12 then
+        raise exception 'Indica una localidad y un código postal válidos para cotizar la entrega.';
     end if;
 
     select * into v_profile
@@ -785,7 +944,8 @@ begin
         total,
         delivery_method,
         delivery_method_other,
-        payment_proof_path
+        delivery_city,
+        delivery_postal_code
     )
     values (
         v_user_id,
@@ -798,7 +958,8 @@ begin
             when p_delivery_method = 'other' then trim(p_delivery_method_other)
             else null
         end,
-        p_payment_proof_path
+        trim(p_delivery_city),
+        trim(p_delivery_postal_code)
     )
     returning id into v_order_id;
 
@@ -806,8 +967,77 @@ begin
 end;
 $$;
 
-revoke all on function public.create_order(jsonb, text, text, text) from public;
-grant execute on function public.create_order(jsonb, text, text, text) to authenticated;
+revoke all on function public.create_order(jsonb, text, text, text, text) from public, anon, authenticated;
+grant execute on function public.create_order(jsonb, text, text, text, text) to authenticated;
+
+create or replace function public.submit_order_payment_proof(
+    p_order_id uuid,
+    p_proof_path text,
+    p_delivery_address text
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    v_user_id uuid := auth.uid();
+begin
+    if v_user_id is null then
+        raise exception 'Debes iniciar sesión para enviar el comprobante.';
+    end if;
+
+    if not exists (
+        select 1
+        from public.profiles
+        where id = v_user_id
+          and access_status = 'approved'
+    ) then
+        raise exception 'La cuenta debe estar autorizada para enviar un comprobante.';
+    end if;
+
+    if length(trim(coalesce(p_delivery_address, ''))) not between 5 and 240 then
+        raise exception 'Indica una dirección completa válida de entre 5 y 240 caracteres.';
+    end if;
+
+    if p_proof_path is null
+       or split_part(p_proof_path, '/', 1) is distinct from v_user_id::text
+       or split_part(p_proof_path, '/', 2) is distinct from p_order_id::text
+       or split_part(p_proof_path, '/', 3) = ''
+       or p_proof_path like '%/%/%/%' then
+        raise exception 'La ruta del comprobante no corresponde a tu pedido.';
+    end if;
+
+    perform 1
+    from public.orders
+    where id = p_order_id
+      and user_id = v_user_id
+      and status = 'awaiting_payment'
+    for update;
+    if not found then
+        raise exception 'El pedido no está esperando el comprobante de pago.';
+    end if;
+
+    if not exists (
+        select 1
+        from storage.objects
+        where bucket_id = 'order-proofs'
+          and name = p_proof_path
+    ) then
+        raise exception 'No se encontró el comprobante cargado.';
+    end if;
+
+    update public.orders
+    set payment_proof_path = p_proof_path,
+        delivery_address = trim(p_delivery_address),
+        payment_submitted_at = now(),
+        status = 'payment_submitted'
+    where id = p_order_id
+      and user_id = v_user_id;
+end;
+$$;
+revoke all on function public.submit_order_payment_proof(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.submit_order_payment_proof(uuid, text, text) to authenticated;
 
 create table if not exists public.product_sales_tracking (
     id boolean primary key default true check (id),
@@ -982,9 +1212,16 @@ on storage.objects for insert to authenticated
 with check (
     bucket_id = 'order-proofs'
     and (storage.foldername(name))[1] = (select auth.uid())::text
+    and (storage.foldername(name))[2] is not null
+    and (storage.foldername(name))[3] is null
     and exists (
-        select 1 from public.profiles
-        where id = (select auth.uid()) and access_status = 'approved'
+        select 1
+        from public.profiles p
+        join public.orders o on o.user_id = p.id
+        where p.id = (select auth.uid())
+          and p.access_status = 'approved'
+          and o.id::text = (storage.foldername(name))[2]
+          and o.status = 'awaiting_payment'
     )
 );
 
@@ -1001,7 +1238,19 @@ create policy "Owners and admins delete order proofs"
 on storage.objects for delete to authenticated
 using (
     bucket_id = 'order-proofs'
-    and ((storage.foldername(name))[1] = (select auth.uid())::text or (select public.is_admin()))
+    and (
+        (select public.is_admin())
+        or (
+            (storage.foldername(name))[1] = (select auth.uid())::text
+            and exists (
+                select 1
+                from public.orders o
+                where o.id::text = (storage.foldername(name))[2]
+                  and o.user_id = (select auth.uid())
+                  and o.status = 'awaiting_payment'
+            )
+        )
+    )
 );
 
 drop policy if exists "Conversation participants read attached images" on storage.objects;

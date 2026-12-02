@@ -17,17 +17,18 @@
 - En el formulario actual se puede fijar precio de oferta o porcentaje y duración en días. La oferta empieza al guardarla; no hay programación de inicio futuro ni campaña compartida para varios productos.
 - La página todavía usa textos y categorías pensadas para insumos (por ejemplo, “Explorador de Insumos”, filamentos, repuestos y accesorios), que no representan bien la actividad de ALFORGE.
 - En el panel observado durante esta revisión había cuatro productos de muestra: Filamento PLA Premium, Hotend V6, martillo y porta servilletas navideños. El martillo está clasificado como Filamentos. No se mostraban pedidos ni ventas. Estos datos no representan necesariamente el catálogo final.
-- El checkout antes mostraba el alias `CUBESTORE.3D.MP`. Se retiró porque ALFORGE aún no confirmó sus datos de pago; ahora informa que el método y los datos se coordinarán al revisar el pedido.
+- El checkout antes mostraba el alias `CUBESTORE.3D.MP`. Se retiró porque ALFORGE aún no confirmó sus datos de pago; los pagos siguen coordinándose manualmente.
 
 ## Alcance y límites operativos
 
 - Los nuevos clientes se registran con estado pendiente; el administrador aprueba o rechaza el acceso. Solo las cuentas aprobadas pueden solicitar pedidos.
-- Los pedidos se revisan manualmente. El administrador puede aceptarlos con una fecha estimada, rechazarlos con un motivo y actualizar su estado hasta la entrega.
+- El pedido nuevo queda esperando cotización. El administrador registra el costo de envío; el cliente luego carga el comprobante y domicilio, y solo tras verificar el pago el administrador lo pone “En preparación”.
 - La bandeja administrativa de pedidos se actualiza automáticamente cada 20 segundos y al volver a la pestaña; también tiene un botón para actualizarla manualmente.
-- En el checkout, el cliente puede indicar Google Moto o envío a coordinar en Córdoba, Vía Cargo o Andreani para el resto del país, u otra opción escrita. El método queda guardado en el pedido; ALFORGE confirma disponibilidad y costo manualmente antes de aceptar.
-- El sitio no integra cobros ni confirma pagos: el método y los datos se coordinan por contacto. Tampoco calcula tarifas, recoge domicilio de entrega ni agenda retiros.
+- En el checkout, el cliente indica método, localidad y código postal. ALFORGE confirma disponibilidad y registra manualmente el costo antes de solicitar el pago.
+- El subtotal del pedido conserva solo el importe de los productos; el total final mostrado al cliente suma el envío. El ranking y los gráficos de ventas no cuentan el envío como venta de productos.
+- El sitio no integra cobros: el cliente coordina el pago con ALFORGE y adjunta el comprobante. El administrador verifica manualmente el pago antes de pasar el pedido a preparación. El domicilio completo se solicita junto con el comprobante.
 - El catálogo no administra existencias, materiales disponibles ni capacidad/tiempo de las impresoras. Las fechas de entrega son gestionadas por el administrador, no calculadas automáticamente.
-- Las gráficas resumen importes de pedidos aceptados y entregados; no calculan costos, margen neto ni rentabilidad por producto.
+- Las gráficas resumen subtotales de productos en pedidos aceptados y entregados; el envío queda separado y no calcula costos, margen neto ni rentabilidad por producto.
 - El ranking y las gráficas se alimentan de pedidos web. No incluyen ventas presenciales ni las cantidades históricas compartidas por el cliente.
 - La base y el panel sirven para administrar la tienda, pero no reemplazan la formalización legal, facturación ni contabilidad del emprendimiento.
 
@@ -58,9 +59,9 @@
 ## Cambios realizados
 
 - `index.html`: distintivos de ranking y prioridad en el catálogo, panel con el top 3, acción administrativa para reiniciar el período de seguimiento, actualización automática/manual de pedidos, tema claro inicial con alternativa oscura y entradas suaves del contenido y el logo al cargar.
-- `supabase-setup.sql`: RPC `get_product_sales_ranking`, tabla privada de configuración del inicio, RPC administrativa `reset_product_sales_tracking` y almacenamiento validado del método de entrega elegido en cada pedido nuevo.
+- `supabase-setup.sql`: RPC `get_product_sales_ranking`, tabla privada de configuración del inicio, RPC administrativa `reset_product_sales_tracking`, método y destino de entrega, cotización del envío, envío privado del comprobante y validación administrativa del pago.
 - El CDN de Tailwind se reemplazó por CSS compilado localmente en `styles.css`, con configuración y comandos de build en `package.json` y `tailwind.config.js`.
-- El checkout ya no solicita comprobantes hasta que se confirme un método de pago; las órdenes se envían sin archivo de pago.
+- El checkout crea pedidos sin comprobante; el comprobante se carga después de recibir la cotización, usando una operación que verifica que el pedido y el archivo pertenezcan al cliente.
 - `index.html`: dependencias de `model-viewer` y Supabase fijadas a versiones exactas, con integridad SRI SHA-384 y carga CORS anónima para rechazar contenido cuyo hash no coincida.
 - `index.html` y `favicon.svg`: favicon local basado en el símbolo vectorial AL FORGE, sin depender de un recurso remoto.
 - `index.html` y `supabase-setup.sql`: separación de tienda y foro; publicaciones destacables por el administrador, respuestas, reacciones únicas por cuenta aprobada y carga de publicaciones en bloques de 10.
@@ -90,16 +91,18 @@ La fecha inicial se establece al ejecutar por primera vez el SQL. Volver a ejecu
 ## Validación y limitaciones
 
 - La sintaxis del JavaScript inline fue validada con Node.js.
+- Tras implementar el flujo de cotización y comprobante, la sintaxis volvió a validarse con Node.js y `npm run build:css` terminó correctamente; Tailwind mantiene una advertencia no bloqueante de Browserslist desactualizado.
+- Con datos ficticios en el navegador se comprobaron las seis bandejas administrativas y los botones de cotización/verificación. Se simuló la carga de una imagen y la respuesta de la RPC: el pedido pasó de “Pendiente de pago” a “Comprobante en verificación”, se mostró el total final y la dirección se mantuvo fuera de la tarjeta del cliente. No se creó ni modificó ningún registro real.
 - La vista del administrador respondió correctamente a la RPC: el ranking aparece vacío y el panel muestra cero ventas y ningún pedido, lo esperado sin ventas válidas.
 - En una prueba anterior al cambio de checkout, se agregó un producto de muestra al carrito y se comprobó que el contador y el total se actualizaban. En esa versión aún se mostraba el alias anterior; no se envió el pedido y se recargó para limpiar el carrito local. Tras retirar el alias, se comprobó que el checkout indica que el método y los datos de pago se coordinarán, sin mostrar alias ni solicitar comprobante.
 - Se abrió la confirmación de reinicio del seguimiento y se canceló. No se modificó la fecha de inicio ni se borraron o crearon datos.
 - Se simuló la respuesta de la RPC de ranking en el navegador, sin escribir pedidos ni ventas en Supabase. Con valores ficticios de 12, 8 y 4 unidades, el panel ordenó los productos y la tienda los mostró primero con distintivos #1, #2 y #3. Al retirar la interceptación y recargar, el catálogo volvió al orden real sin ventas.
 - Se compiló `styles.css` y se verificó que carga correctamente al servir la página por HTTP. Abrir la página directamente como `file://` no permitió al navegador de prueba cargar el CSS local; esto no afecta el despliegue habitual servido por HTTP/HTTPS.
 - Se probó el tema claro inicial, el cambio al tema oscuro y el regreso al claro. En la vista móvil utilizada para la prueba no hubo desbordamiento horizontal; el campo para adjuntar una foto y la fila de calificación se ajustan al ancho disponible.
-- El selector de entrega y la opción “Otra” están implementados en la interfaz; el SQL amplía la tabla de pedidos y valida la opción. Aún no se ejecutó la migración ni se probó la creación de pedidos en staging, por lo que hay que validar ese flujo antes de publicarlo.
+- El flujo local ahora incluye cotización manual del envío, cálculo del total final, carga privada del comprobante y domicilio, y verificación administrativa antes de “En preparación”. El SQL agrega los estados y la RPC de comprobantes; esta migración no se ejecutó y el flujo no se probó con escrituras en staging.
 - Se probó el selector en la interfaz local sin enviar pedidos: aparecen las cinco opciones; “Otra” muestra y exige el detalle, y al cambiar a un método estándar el campo se oculta y se limpia. También se verificaron las etiquetas que se mostrarían para métodos estándar, “Otra” y pedidos anteriores. No se llamó a `create_order` ni se crearon o modificaron pedidos.
-- La interfaz usa la configuración de Supabase que ya tiene el proyecto, pero no se confirmó que apunte a un entorno de staging. Por eso esta prueba valida la interacción del navegador, no la migración SQL ni la persistencia en una base de pruebas.
-- Se simuló una respuesta de lectura con un pedido pendiente ficticio interceptando el navegador: la tarjeta apareció en “Pedidos por revisar” con los botones “Aceptar pedido” y “Rechazar pedido”. Se retiró la simulación y se recargó; no se escribió ningún pedido en Supabase. El panel se actualiza cada 20 segundos, al volver a la pestaña y desde “Actualizar pedidos”.
+- La interfaz usa la configuración de Supabase que ya tiene el proyecto, pero no se confirmó que apunte a un entorno de staging. La nueva migración SQL y los cambios de pedidos no se ejecutaron contra ninguna base; se requiere probarlos en staging antes de publicar.
+- En una prueba anterior se simuló un pedido pendiente en la bandeja entonces llamada “Pedidos por revisar”; ese flujo previo permitía aceptarlo directamente. La implementación actual exige cotización, comprobante y verificación, pero aún requiere validación integral en staging. El panel se actualiza cada 20 segundos, al volver a la pestaña y desde “Actualizar pedidos”.
 - Se verificó la animación de entrada: dura 480 ms con movimiento normal y queda desactivada cuando el navegador indica `prefers-reduced-motion: reduce`.
 - El logo tiene una animación de entrada de 560 ms con un pequeño zoom y resplandor naranja tenue; también se desactiva con `prefers-reduced-motion: reduce`.
 - La sintaxis del JavaScript inline volvió a validarse con Node.js. Las pestañas cambian correctamente. Antes de que el propietario actualizara la BD, faltaba `reviews.is_pinned`; después, el foro cargó correctamente y mostró que aún no hay publicaciones.

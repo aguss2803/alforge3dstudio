@@ -22,7 +22,8 @@ La solución es una base para vender y organizar el trabajo, no todavía un sist
 - Posibilidad de mostrar precios mayoristas y promociones por producto.
 - Carrito para reunir productos y enviar una solicitud de pedido.
 - Selector de método de entrega: Google Moto o envío a coordinar en Córdoba, Vía Cargo o Andreani para el resto del país, u otra opción escrita por el cliente.
-- Aviso de que el costo de envío no está incluido y que ALFORGE confirmará disponibilidad y precio antes de aceptar.
+- El cliente informa localidad y código postal al pedir; el costo de envío se cotiza aparte y se muestra antes del pago.
+- Después de la cotización, el cliente adjunta el comprobante y la dirección completa desde “Mis pedidos”.
 - Consulta por producto y canal de mensajes con ALFORGE.
 - Pestaña de foro separada de la tienda, con publicaciones calificadas, imagen opcional, respuestas y reacciones “Me gusta”.
 - Ranking visible de los tres productos con más unidades vendidas en pedidos web durante los últimos 90 días.
@@ -41,9 +42,10 @@ La solución es una base para vender y organizar el trabajo, no todavía un sist
 - Aprobar o rechazar cuentas nuevas.
 - Consultar por separado las cuentas aprobadas durante el día y el historial de aprobaciones. El corte diario usa la medianoche de Córdoba; no borra cuentas ni les quita autorización.
 - Destacar varias publicaciones del foro; cada una permanece arriba hasta que el administrador quite el destacado.
-- Revisar pedidos pendientes, aceptarlos con una fecha estimada o rechazarlos con un motivo, y gestionar los estados posteriores hasta la entrega.
+- Cotizar el envío, revisar los comprobantes y aceptar el pedido para ponerlo “En preparación” solo después de verificar el pago.
+- Rechazar pedidos con un motivo y gestionar fechas estimadas, preparación y entrega desde bandejas separadas por estado.
 - La bandeja de pedidos se actualiza automáticamente cada 20 segundos y al volver a la pestaña; también se puede actualizar manualmente.
-- Consultar gráficos de importes de pedidos aceptados y entregados: últimos siete días y resumen por mes.
+- Consultar gráficos de ventas de productos (subtotal, sin envío) en pedidos aceptados y entregados: últimos siete días y resumen por mes.
 - Consultar el top 3 de productos por unidades vendidas en la web y reiniciar la fecha de inicio del seguimiento sin borrar pedidos.
 - Atender consultas de clientes desde la bandeja de mensajes.
 - Los scripts externos de la tienda usan versiones fijas y verificación SRI para detectar si el contenido descargado no coincide con lo revisado.
@@ -59,12 +61,13 @@ Este informe no contiene nombres de usuario, contraseñas, claves, alias de pago
 1. El cliente explora el catálogo y agrega productos al carrito.
 2. Para solicitar un pedido, inicia sesión con una cuenta aprobada.
 3. El cliente indica su preferencia de entrega. Si elige “Otra opción”, puede describirla.
-4. La solicitud queda pendiente de revisión; no equivale a una venta confirmada ni a un pago recibido. El método solicitado queda guardado en el pedido.
-5. ALFORGE revisa si puede producirlo y gestionar el método elegido, cotiza el envío manualmente y acuerda el pago. El envío no está incluido en el total mostrado.
-6. Si se acepta, el administrador registra una fecha estimada. Luego puede actualizar el estado hasta marcarlo como entregado.
-7. El cliente puede consultar el pedido y comunicarse con ALFORGE mediante los mensajes disponibles.
+4. La solicitud queda pendiente de cotización; no equivale a una venta confirmada ni a un pago recibido. El subtotal solo incluye productos.
+5. ALFORGE confirma disponibilidad y registra el costo de envío. La página muestra el total final (productos + envío) y notifica al cliente.
+6. El cliente coordina el pago con ALFORGE y, tras pagarlo, adjunta el comprobante y la dirección completa en “Mis pedidos”.
+7. El administrador revisa el comprobante. Solo al verificar el pago puede aceptar el pedido, establecer una fecha estimada y pasarlo a “En preparación”.
+8. El cliente consulta el estado y la fecha estimada; el administrador actualiza el pedido hasta marcarlo como entregado.
 
-El checkout actualmente informa que el método y los datos de pago se coordinarán después de revisar el pedido. No hay cobro integrado ni alias de pago configurado.
+No hay cobro integrado ni alias de pago configurado: el pago se coordina manualmente. El comprobante se guarda en almacenamiento privado y el domicilio completo se solicita únicamente después de cotizar.
 
 ## Necesidades del emprendimiento que la página ayuda a cubrir
 
@@ -72,7 +75,7 @@ El checkout actualmente informa que el método y los datos de pago se coordinar�
 | --- | --- | --- |
 | Depender de una sola red social para mostrar el trabajo | Catálogo central que se puede compartir desde redes y otros canales | La página no genera por sí sola visitas ni reemplaza la difusión |
 | Vender productos personalizados y distintos entre sí | Permite publicar modelos, precios e imágenes y conversar sobre consultas | No tiene un cotizador automático para diseños personalizados |
-| Priorizar Córdoba y ampliar entregas | El cliente puede indicar su método preferido en el pedido | El propietario confirma cobertura y cotiza el costo manualmente; no hay integración con transportistas |
+| Priorizar Córdoba y ampliar entregas | El cliente indica método, localidad y código postal; el administrador registra el costo de envío | La cobertura y tarifa se confirman manualmente; no hay integración con transportistas |
 | Administrar promociones | El administrador puede activar una oferta individual por un plazo definido | No tiene calendario de temporadas ni campañas grupales |
 | Identificar qué productos generan más interés/ventas web | El ranking prioriza los tres productos con más unidades en pedidos confirmados | No incorpora ventas presenciales ni calcula margen |
 | Mantener ordenado el panel de aprobación | Presenta las cuentas aprobadas hoy y conserva las anteriores en un historial con búsqueda | No elimina cuentas ni modifica su autorización; aprobaciones antiguas sin fecha quedan identificadas como fecha desconocida |
@@ -96,8 +99,8 @@ El ranking cuenta unidades incluidas en pedidos aceptados o entregados, durante 
 
 - **Inventario y producción:** no registra stock, filamento/materiales, horas de impresión, cola de producción ni disponibilidad de cada máquina.
 - **Personalización y cotización:** no calcula precios por tamaño, colores, material, diseño o complejidad; el equipo debe cotizar esos trabajos manualmente.
-- **Entregas y envíos:** el pedido guarda el método preferido, pero no calcula tarifas, valida cobertura, integra transportistas, registra domicilio ni da seguimiento a paquetes. ALFORGE confirma costo y disponibilidad manualmente.
-- **Pagos:** no procesa pagos en línea ni registra una confirmación automática del cobro.
+- **Entregas y envíos:** no calcula tarifas, valida cobertura, integra transportistas ni da seguimiento a paquetes. ALFORGE registra manualmente el costo y la página solicita el domicilio completo después de la cotización.
+- **Pagos:** no procesa pagos en línea ni confirma automáticamente el cobro. El administrador debe verificar el comprobante antes de poner el pedido en preparación.
 - **Rentabilidad:** los reportes muestran importes de pedidos, no costos de material, tiempo, comisiones, impuestos o margen neto.
 - **Ventas presenciales:** no existe un registro específico para incorporar automáticamente ferias, eventos o ventas callejeras al ranking.
 - **Formalización:** no reemplaza asesoramiento legal, facturación, obligaciones fiscales ni contabilidad.
@@ -110,9 +113,9 @@ El ranking cuenta unidades incluidas en pedidos aceptados o entregados, durante 
 4. Proteger las cuentas del registrador del dominio, DNS, hosting y Supabase con MFA, contraseñas únicas y correo de recuperación protegido. Activar bloqueo de dominio y renovación automática, y limitar los dominios permitidos de autenticación de Supabase a los dominios oficiales.
 5. Confirmar que solo las cuentas previstas (incluido el propietario) tengan rol de administrador y probar las políticas RLS con cuentas anónimas, pendientes, aprobadas y administrativas. La clave publicable del navegador puede ser visible; nunca incluir una clave `service_role` en la página.
 6. Definir qué métodos de pago se ofrecerán y compartir los datos únicamente por el canal acordado con el cliente.
-7. Ejecutar el SQL actualizado en un proyecto Supabase de pruebas separado y probar allí el registro del método de entrega, incluidas las opciones “Otra” y vacía, junto con el foro y las nuevas funciones administrativas.
+7. Ejecutar el SQL actualizado en un proyecto Supabase de pruebas separado y probar allí el flujo completo de cotización, envío del comprobante, permisos del almacenamiento privado y verificación administrativa, además del foro.
 8. En staging, probar destacados, respuestas y reacciones con cuentas aprobadas y no aprobadas; comprobar el corte de medianoche de Córdoba y que el historial conserve las cuentas anteriores.
-9. Hacer una prueba completa de cuenta y pedido en ese entorno; no usar pedidos de prueba en la base real ni en el período real del ranking.
+9. Hacer una prueba completa de cuenta y pedido en ese entorno, incluyendo el rechazo y la verificación del comprobante; no usar pedidos de prueba en la base real ni en el período real del ranking.
 10. Cuando la tienda, el catálogo y las migraciones estén listos, aplicar el SQL en producción, reiniciar el seguimiento desde el panel y publicar `index.html` y `styles.css` juntos mediante HTTP/HTTPS.
 
 ## Evolución sugerida
