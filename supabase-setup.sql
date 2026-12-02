@@ -8,8 +8,39 @@ create table if not exists public.profiles (
     access_status text not null default 'pending'
         check (access_status in ('pending', 'approved', 'rejected')),
     is_admin boolean not null default false,
-    created_at timestamptz not null default now()
+    created_at timestamptz not null default now(),
+    approved_at timestamptz
 );
+
+alter table public.profiles add column if not exists approved_at timestamptz;
+
+create or replace function public.set_profile_approved_at()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    if tg_op = 'INSERT' then
+        if new.access_status = 'approved' then
+            new.approved_at := coalesce(new.approved_at, now());
+        else
+            new.approved_at := null;
+        end if;
+    elsif new.access_status = 'approved' and old.access_status is distinct from 'approved' then
+        new.approved_at := now();
+    elsif new.access_status is distinct from 'approved' then
+        new.approved_at := null;
+    end if;
+    return new;
+end;
+$$;
+
+drop trigger if exists set_profile_approved_at_trigger on public.profiles;
+create trigger set_profile_approved_at_trigger
+before insert or update of access_status on public.profiles
+for each row execute function public.set_profile_approved_at();
+revoke all on function public.set_profile_approved_at() from public, anon, authenticated;
 
 create or replace function public.is_admin()
 returns boolean
@@ -173,10 +204,44 @@ create table if not exists public.reviews (
     rating integer not null check (rating between 1 and 5),
     image_url text,
     created_at timestamptz not null default now(),
-    updated_at timestamptz not null default now()
+    updated_at timestamptz not null default now(),
+    is_pinned boolean not null default false,
+    pinned_at timestamptz,
+    constraint valid_review_pin check (
+        (is_pinned and pinned_at is not null)
+        or (not is_pinned and pinned_at is null)
+    )
 );
 
-create index if not exists reviews_created_idx on public.reviews (created_at desc);
+alter table public.reviews add column if not exists is_pinned boolean not null default false;
+alter table public.reviews add column if not exists pinned_at timestamptz;
+alter table public.reviews drop constraint if exists valid_review_pin;
+alter table public.reviews add constraint valid_review_pin check (
+    (is_pinned and pinned_at is not null)
+    or (not is_pinned and pinned_at is null)
+);
+
+create index if not exists reviews_pinned_created_idx
+    on public.reviews (is_pinned desc, pinned_at desc, created_at desc);
+
+create table if not exists public.review_replies (
+    id uuid primary key default gen_random_uuid(),
+    review_id uuid not null references public.reviews(id) on delete cascade,
+    user_id uuid not null references public.profiles(id) on delete cascade,
+    author_name text not null,
+    body text not null check (length(trim(body)) between 1 and 2000),
+    created_at timestamptz not null default now()
+);
+
+create index if not exists review_replies_created_idx
+    on public.review_replies (review_id, created_at);
+
+create table if not exists public.review_reactions (
+    review_id uuid not null references public.reviews(id) on delete cascade,
+    user_id uuid not null references public.profiles(id) on delete cascade,
+    created_at timestamptz not null default now(),
+    primary key (review_id, user_id)
+);
 
 create table if not exists public.product_conversations (
     id uuid primary key default gen_random_uuid(),
@@ -218,6 +283,8 @@ alter table public.products enable row level security;
 alter table public.orders enable row level security;
 alter table public.notifications enable row level security;
 alter table public.reviews enable row level security;
+alter table public.review_replies enable row level security;
+alter table public.review_reactions enable row level security;
 alter table public.product_conversations enable row level security;
 alter table public.product_conversation_messages enable row level security;
 
@@ -298,9 +365,42 @@ with check (
     and exists (
         select 1 from public.profiles
         where id = (select auth.uid())
+          and access_status = 'approved'
           and author_name = coalesce(nullif(full_name, ''), email)
     )
 );
+
+create or replace function public.guard_review_pin_fields()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    if not public.is_admin() then
+        if tg_op = 'INSERT' then
+            new.is_pinned := false;
+            new.pinned_at := null;
+        elsif new.is_pinned is distinct from old.is_pinned
+           or new.pinned_at is distinct from old.pinned_at then
+            raise exception 'Solo el administrador puede destacar comentarios.';
+        end if;
+    elsif new.is_pinned then
+        if tg_op = 'INSERT' or old.is_pinned is distinct from true or new.pinned_at is null then
+            new.pinned_at := now();
+        end if;
+    else
+        new.pinned_at := null;
+    end if;
+    return new;
+end;
+$$;
+
+drop trigger if exists guard_review_pin_fields_trigger on public.reviews;
+create trigger guard_review_pin_fields_trigger
+before insert or update on public.reviews
+for each row execute function public.guard_review_pin_fields();
+revoke all on function public.guard_review_pin_fields() from public, anon, authenticated;
 
 drop policy if exists "Users update own reviews or admins" on public.reviews;
 create policy "Users update own reviews or admins"
@@ -313,6 +413,7 @@ with check (
         and exists (
             select 1 from public.profiles
             where id = (select auth.uid())
+              and access_status = 'approved'
               and author_name = coalesce(nullif(full_name, ''), email)
         )
     )
@@ -322,6 +423,64 @@ drop policy if exists "Users delete own reviews or admins" on public.reviews;
 create policy "Users delete own reviews or admins"
 on public.reviews for delete to authenticated
 using ((select auth.uid()) = user_id or (select public.is_admin()));
+
+drop policy if exists "Public read review replies" on public.review_replies;
+create policy "Public read review replies"
+on public.review_replies for select to anon, authenticated
+using (true);
+
+drop policy if exists "Approved users create own review replies" on public.review_replies;
+create policy "Approved users create own review replies"
+on public.review_replies for insert to authenticated
+with check (
+    (select auth.uid()) = user_id
+    and exists (
+        select 1 from public.profiles
+        where id = (select auth.uid())
+          and access_status = 'approved'
+          and author_name = coalesce(nullif(full_name, ''), email)
+    )
+);
+
+drop policy if exists "Authors and admins delete review replies" on public.review_replies;
+create policy "Authors and admins delete review replies"
+on public.review_replies for delete to authenticated
+using ((select auth.uid()) = user_id or (select public.is_admin()));
+
+drop policy if exists "Public read review reactions" on public.review_reactions;
+drop policy if exists "Approved users create own review reactions" on public.review_reactions;
+create policy "Approved users create own review reactions"
+on public.review_reactions for insert to authenticated
+with check (
+    (select auth.uid()) = user_id
+    and exists (
+        select 1 from public.profiles
+        where id = (select auth.uid())
+          and access_status = 'approved'
+    )
+);
+
+drop policy if exists "Authors and admins delete review reactions" on public.review_reactions;
+create policy "Authors and admins delete review reactions"
+on public.review_reactions for delete to authenticated
+using ((select auth.uid()) = user_id or (select public.is_admin()));
+
+create or replace function public.get_review_reaction_summary(p_review_ids uuid[])
+returns table(review_id uuid, reaction_count bigint, reacted_by_me boolean)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select requested.review_id,
+           count(reaction.user_id)::bigint,
+           coalesce(bool_or(reaction.user_id = (select auth.uid())), false)
+    from pg_catalog.unnest(coalesce(p_review_ids, array[]::uuid[])) as requested(review_id)
+    left join public.review_reactions as reaction
+      on reaction.review_id = requested.review_id
+    group by requested.review_id;
+$$;
+revoke all on function public.get_review_reaction_summary(uuid[]) from public, anon, authenticated;
 
 drop policy if exists "Customers and admins read product conversations" on public.product_conversations;
 create policy "Customers and admins read product conversations"
@@ -739,6 +898,11 @@ grant select on public.notifications to authenticated;
 grant update (read_at), delete on public.notifications to authenticated;
 grant select, insert, update, delete on public.reviews to authenticated;
 grant select on public.reviews to anon;
+grant select, insert, delete on public.review_replies to authenticated;
+grant select on public.review_replies to anon;
+revoke all on public.review_reactions from public, anon, authenticated;
+grant insert, delete on public.review_reactions to authenticated;
+grant execute on function public.get_review_reaction_summary(uuid[]) to anon, authenticated;
 grant select, insert on public.product_conversations to authenticated;
 grant select, insert on public.product_conversation_messages to authenticated;
 

@@ -4,8 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>alforge3dstudio | AL FORGE · 3D STUDIO</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg">
     <link rel="stylesheet" href="./styles.css">
-    <script type="module" src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js"></script>
+    <script type="module" src="https://unpkg.com/@google/model-viewer@4.4.0/dist/model-viewer.min.js" integrity="sha384-wjsPzEO+lXOf7d9csIDfAQpPt2OKuUU3m0K9qsdKIuzX4N8czSF6hdh23eAbZa3p" crossorigin="anonymous"></script>
     <style>
         body {
             background-color: #0b0e11;
@@ -274,7 +275,6 @@
             <nav class="hidden md:flex space-x-4 text-sm text-slate-300">
                 <a href="#catalogo" class="hover:text-cyan-400">Catálogo</a>
                 <a href="#visor3d" class="hover:text-cyan-400">Entorno 3D</a>
-                <a href="#foro" class="hover:text-cyan-400">Foro</a>
                 <a id="adminNavLink" href="#adminPanel" class="hidden hover:text-amber-400 font-semibold text-amber-500">⚙️ Panel Admin</a>
             </nav>
         </div>
@@ -310,6 +310,15 @@
             </button>
         </div>
     </header>
+
+    <nav aria-label="Secciones principales" class="mx-auto flex max-w-7xl gap-2 px-4 pt-4">
+        <button id="storeTabButton" type="button" aria-pressed="true" class="rounded-lg border border-cyan-500 bg-cyan-500 px-4 py-2 text-sm font-semibold text-slate-950">
+            Tienda
+        </button>
+        <button id="forumTabButton" type="button" aria-pressed="false" class="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-200 hover:border-cyan-700">
+            Foro
+        </button>
+    </nav>
 
     <!-- Main Content -->
     <main class="page-entry max-w-7xl mx-auto p-4 space-y-8">
@@ -374,9 +383,18 @@
                         <div id="pendingUsersList" class="text-xs space-y-2"></div>
                     </div>
                     <div class="bg-slate-900 p-4 rounded-xl border border-slate-700 space-y-3">
-                        <h3 class="font-bold text-sm text-emerald-400">Usuarios aceptados</h3>
+                        <h3 class="font-bold text-sm text-emerald-400">Usuarios aceptados hoy</h3>
                         <div id="approvedUsersList" class="text-xs space-y-2"></div>
                     </div>
+                    <details class="bg-slate-900 p-4 rounded-xl border border-slate-700">
+                        <summary class="cursor-pointer text-sm font-semibold text-emerald-300">
+                            Historial de aceptados (<span id="approvedUsersHistoryCount">0</span>)
+                        </summary>
+                        <label for="approvedUsersHistorySearch" class="mt-3 block text-xs text-slate-400">Buscar por nombre o correo</label>
+                        <input id="approvedUsersHistorySearch" type="search" placeholder="Buscar usuario..." class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 p-2 text-xs">
+                        <p id="approvedUsersHistoryEmpty" class="mt-2 text-xs text-slate-500"></p>
+                        <div id="approvedUsersHistoryList" class="mt-2 max-h-60 space-y-2 overflow-y-auto text-xs"></div>
+                    </details>
                     <div class="bg-slate-900 p-4 rounded-xl border border-slate-700 space-y-3">
                         <h3 class="font-bold text-sm text-red-400">Usuarios rechazados</h3>
                         <div id="rejectedUsersList" class="text-xs space-y-2"></div>
@@ -412,7 +430,15 @@
 
             <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
                 <div class="bg-slate-900 p-4 rounded-xl border border-slate-700 space-y-3">
-                    <h3 class="font-bold text-sm text-cyan-400">Pedidos por revisar</h3>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="font-bold text-sm text-cyan-400">Pedidos por revisar</h3>
+                            <p id="ordersRefreshStatus" class="text-[11px] text-slate-400" aria-live="polite">Actualización automática cada 20 segundos</p>
+                        </div>
+                        <button id="refreshOrdersButton" type="button" class="rounded-lg border border-cyan-700 px-3 py-1.5 text-xs font-semibold text-cyan-300 hover:bg-cyan-950">
+                            Actualizar pedidos
+                        </button>
+                    </div>
                     <div id="pendingOrdersList" class="space-y-3 text-xs"></div>
                 </div>
                 <div class="bg-slate-900 p-4 rounded-xl border border-slate-700 space-y-3">
@@ -488,6 +514,7 @@
             </button>
         </div>
 
+        <div id="storeView" class="space-y-8" role="region" aria-label="Tienda">
         <!-- Visor 3D Interactivo -->
         <section id="visor3d" class="bg-gradient-to-b from-slate-800 to-slate-850 p-6 rounded-2xl border border-slate-700 shadow-xl text-center">
             <h1 class="text-2xl md:text-3xl font-bold mb-2">Explorador de Insumos en 3D</h1>
@@ -563,13 +590,16 @@
                 </div>
             </div>
         </section>
+        </div>
 
         <!-- Foro y Comunidad con Calificación de Estrellas y Foto Opcional -->
+        <div id="forumView" class="hidden" role="region" aria-label="Foro de clientes" tabindex="-1">
         <section id="foro" class="bg-slate-800 border border-slate-700 p-6 rounded-2xl space-y-6">
-            <h2 class="text-xl font-bold">Foro de Clientes & Reseñas</h2>
+            <h2 class="text-xl font-bold">Foro de clientes</h2>
+            <p class="text-sm text-slate-400">Publicaciones, respuestas y reacciones de la comunidad.</p>
             
             <div class="bg-slate-900 p-4 rounded-xl border border-slate-700 space-y-3">
-                <h3 class="text-sm font-semibold text-cyan-400">Deja tu opinión (cuenta: <span id="nombreForoUsuario" class="text-white font-bold">Inicia sesión para publicar</span>)</h3>
+                <h3 class="text-sm font-semibold text-cyan-400">Publica en el foro (cuenta: <span id="nombreForoUsuario" class="text-white font-bold">Inicia sesión para publicar</span>)</h3>
                 <textarea id="textoComentario" placeholder="Escribe tu comentario..." class="w-full bg-slate-800 border border-slate-700 rounded-lg p-3 text-sm focus:outline-none focus:border-cyan-400"></textarea>
                 
                 <!-- Sistema de estrellas seleccionable -->
@@ -596,7 +626,11 @@
 
             <!-- Lista de comentarios -->
             <div id="listaComentarios" class="space-y-4"></div>
+            <button id="loadMoreReviewsButton" type="button" class="hidden rounded-lg border border-slate-700 px-4 py-2 text-sm text-cyan-300 hover:border-cyan-500">
+                Cargar más publicaciones
+            </button>
         </section>
+        </div>
 
     </main>
 
@@ -700,7 +734,7 @@
     </div>
 
     <!-- Script de Lógica -->
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
     <script>
         const SUPABASE_URL = "https://qqdkxkvxintudqscucgq.supabase.co";
         const SUPABASE_ANON_KEY = "sb_publishable_sRwp6xx37boKubOnnk9huA_2OchzMsw";
@@ -712,6 +746,8 @@
             national_andreani: 'Andreani (resto del país)',
             other: 'Otra opción'
         };
+        const BUSINESS_TIME_ZONE = 'America/Argentina/Cordoba';
+        const REVIEW_PAGE_SIZE = 10;
         let supabaseClient = null;
         let usuarioActual = "Invitado";
         let perfilActual = null;
@@ -719,6 +755,11 @@
         let calificacionSeleccionada = 5;
         let carrito = [];
         let pedidosAdmin = [];
+        let actualizacionPedidosAdminEnCurso = false;
+        let usuariosAdminCache = [];
+        let limiteResenas = 0;
+        let hayMasResenas = true;
+        let cargaResenasEnCurso = false;
         let edicionResenaId = null;
         let edicionProductoId = null;
         let productosCache = [];
@@ -831,6 +872,113 @@
             return new Date(valor).toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' });
         }
 
+        function fechaCordobaISO(valor = new Date()) {
+            const fecha = valor instanceof Date ? valor : new Date(valor);
+            if (Number.isNaN(fecha.getTime())) return '';
+            const partes = new Intl.DateTimeFormat('en-US', {
+                timeZone: BUSINESS_TIME_ZONE,
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit'
+            }).formatToParts(fecha);
+            const parte = tipo => partes.find(item => item.type === tipo).value;
+            return `${parte('year')}-${parte('month')}-${parte('day')}`;
+        }
+
+        function proximoInicioDiaCordoba() {
+            const [year, month, day] = fechaCordobaISO().split('-').map(Number);
+            const siguiente = new Date(Date.UTC(year, month - 1, day + 1));
+            const destinoCalendario = Date.UTC(
+                siguiente.getUTCFullYear(),
+                siguiente.getUTCMonth(),
+                siguiente.getUTCDate()
+            );
+            const formato = new Intl.DateTimeFormat('en-US', {
+                timeZone: BUSINESS_TIME_ZONE,
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hourCycle: 'h23'
+            });
+            let estimacion = destinoCalendario;
+            for (let intento = 0; intento < 3; intento += 1) {
+                const partes = formato.formatToParts(new Date(estimacion));
+                const parte = tipo => Number(partes.find(item => item.type === tipo).value);
+                const horaEnCalendarioUTC = Date.UTC(
+                    parte('year'),
+                    parte('month') - 1,
+                    parte('day'),
+                    parte('hour'),
+                    parte('minute'),
+                    parte('second')
+                );
+                estimacion += destinoCalendario - horaEnCalendarioUTC;
+            }
+            return estimacion;
+        }
+
+        function programarReinicioUsuariosAceptados() {
+            const demora = Math.max(1000, proximoInicioDiaCordoba() - Date.now());
+            window.setTimeout(() => {
+                if (perfilActual?.is_admin) renderUsuarios(usuariosAdminCache);
+                programarReinicioUsuariosAceptados();
+            }, demora);
+        }
+
+        function actualizarVisibilidadPaneles() {
+            const esForo = !document.getElementById('forumView').classList.contains('hidden');
+            const esAdmin = Boolean(perfilActual?.is_admin);
+            const puedeVerPedidos = perfilActual?.access_status === 'approved' && !esAdmin;
+            document.getElementById('adminPanel').classList.toggle('hidden', esForo || !esAdmin);
+            document.getElementById('myOrdersSection').classList.toggle('hidden', esForo || !puedeVerPedidos);
+        }
+
+        function mostrarSeccionSitio(seccion) {
+            const esForo = seccion === 'foro';
+            document.getElementById('storeView').classList.toggle('hidden', esForo);
+            document.getElementById('forumView').classList.toggle('hidden', !esForo);
+            document.getElementById('storeTabButton').setAttribute('aria-pressed', String(!esForo));
+            document.getElementById('forumTabButton').setAttribute('aria-pressed', String(esForo));
+            actualizarVisibilidadPaneles();
+            ['border-cyan-500', 'bg-cyan-500', 'text-slate-950'].forEach(clase => {
+                document.getElementById('storeTabButton').classList.toggle(clase, !esForo);
+                document.getElementById('forumTabButton').classList.toggle(clase, esForo);
+            });
+            ['border-slate-700', 'bg-slate-800', 'text-slate-200'].forEach(clase => {
+                document.getElementById('storeTabButton').classList.toggle(clase, esForo);
+                document.getElementById('forumTabButton').classList.toggle(clase, !esForo);
+            });
+            if (esForo) {
+                document.getElementById('forumView').scrollIntoView({ block: 'start' });
+                cargarResenas(false, true).catch(error => mostrarEstado(`No se pudo actualizar el foro: ${error.message}`, 'error'));
+            }
+        }
+
+        function filtrarHistorialUsuariosAceptados() {
+            const busqueda = document.getElementById('approvedUsersHistorySearch').value.trim().toLocaleLowerCase();
+            const filas = [...document.querySelectorAll('#approvedUsersHistoryList [data-user-search]')];
+            let visibles = 0;
+            filas.forEach(fila => {
+                const coincide = fila.dataset.userSearch.includes(busqueda);
+                fila.classList.toggle('hidden', !coincide);
+                if (coincide) visibles += 1;
+            });
+            const mensaje = document.getElementById('approvedUsersHistoryEmpty');
+            if (!filas.length) {
+                mensaje.textContent = 'Todavía no hay aprobaciones anteriores.';
+                mensaje.classList.remove('hidden');
+            } else if (busqueda && !visibles) {
+                mensaje.textContent = 'No se encontraron coincidencias.';
+                mensaje.classList.remove('hidden');
+            } else {
+                mensaje.textContent = '';
+                mensaje.classList.add('hidden');
+            }
+        }
+
         function crearNombreArchivo(archivo) {
             const extension = archivo.name.split('.').pop().replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
             const id = window.crypto.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -849,6 +997,10 @@
         function inicializarAplicacion() {
             inicializarTema();
             document.getElementById('deliveryMethodOptions').addEventListener('change', actualizarCampoEntrega);
+            document.getElementById('storeTabButton').addEventListener('click', () => mostrarSeccionSitio('tienda'));
+            document.getElementById('forumTabButton').addEventListener('click', () => mostrarSeccionSitio('foro'));
+            document.querySelectorAll('header nav a[href="#catalogo"], header nav a[href="#visor3d"], header nav a[href="#adminPanel"]')
+                .forEach(enlace => enlace.addEventListener('click', () => mostrarSeccionSitio('tienda')));
             const configurado = !SUPABASE_URL.includes("TU-PROYECTO")
                 && !SUPABASE_ANON_KEY.includes("TU_CLAVE_PUBLICA")
                 && window.supabase?.createClient;
@@ -872,7 +1024,9 @@
             document.getElementById('adminProdMayorista').addEventListener('change', evento => {
                 document.getElementById('wholesalePriceField').classList.toggle('hidden', !evento.target.checked);
             });
+            document.getElementById('approvedUsersHistorySearch').addEventListener('input', filtrarHistorialUsuariosAceptados);
             document.getElementById('deliveryFilter').addEventListener('change', renderPedidosAdmin);
+            document.getElementById('refreshOrdersButton').addEventListener('click', actualizarPedidosAdmin);
             document.getElementById('adminPanel').addEventListener('click', gestionarAccionAdmin);
             document.getElementById('resetSalesTrackingButton').addEventListener('click', reiniciarSeguimientoVentas);
             document.getElementById('notificationList').addEventListener('click', gestionarNotificacion);
@@ -893,6 +1047,10 @@
                 if (evento.key === 'Escape') alternarWidgetChat(false);
             });
             document.getElementById('listaComentarios').addEventListener('click', gestionarResena);
+            document.getElementById('listaComentarios').addEventListener('submit', gestionarRespuestaForo);
+            document.getElementById('loadMoreReviewsButton').addEventListener('click', () => {
+                cargarResenas(true).catch(error => mostrarEstado(`No se pudieron cargar más publicaciones: ${error.message}`, 'error'));
+            });
             document.getElementById('conversationList').addEventListener('click', gestionarAperturaConversacion);
             document.getElementById('conversationMessageForm').addEventListener('submit', enviarMensajeConversacion);
             document.getElementById('adminProdOfertaChk').addEventListener('change', actualizarCamposOferta);
@@ -917,6 +1075,16 @@
             setInterval(() => {
                 if (perfilActual) cargarNotificaciones();
             }, 60000);
+            setInterval(() => {
+                if (perfilActual?.is_admin) actualizarPedidosAdmin();
+            }, 20000);
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible' && perfilActual?.is_admin) {
+                    actualizarPedidosAdmin();
+                    renderUsuarios(usuariosAdminCache);
+                }
+            });
+            programarReinicioUsuariosAceptados();
             setInterval(() => {
                 if (!perfilActual || document.getElementById('conversationCenter').classList.contains('hidden')) return;
                 cargarConversaciones().catch(error => mostrarEstadoMensajes(`No se pudieron actualizar los mensajes: ${error.message}`));
@@ -962,7 +1130,7 @@
             document.getElementById('logoutButton').classList.remove('hidden');
             document.getElementById('notificationPopover').classList.remove('hidden');
             alternarPanelNotificaciones(false);
-            document.getElementById('adminPanel').classList.toggle('hidden', !data.is_admin);
+            actualizarVisibilidadPaneles();
             document.getElementById('adminNavLink').classList.toggle('hidden', !data.is_admin);
             document.getElementById('conversationCenterTitle').textContent = data.is_admin ? 'Consultas de clientes' : 'Mensajes con AL Forge';
             document.getElementById('conversationCenterRole').textContent = data.is_admin ? 'Bandeja de administración' : 'Atención por producto';
@@ -978,7 +1146,6 @@
             }
 
             const autorizado = data.access_status === 'approved';
-            document.getElementById('myOrdersSection').classList.toggle('hidden', !autorizado || data.is_admin);
             if (autorizado && !data.is_admin) await cargarMisPedidos();
 
             if (data.access_status === 'pending') {
@@ -2001,15 +2168,10 @@
             if (!perfilActual?.is_admin) return;
             try {
                 const { data: usuarios, error: errorUsuarios } = await supabaseClient
-                    .from('profiles').select('id, email, full_name, access_status, is_admin, created_at').order('created_at', { ascending: true });
+                    .from('profiles').select('id, email, full_name, access_status, is_admin, created_at, approved_at').order('created_at', { ascending: true });
                 if (errorUsuarios) throw errorUsuarios;
-                const { data: pedidos, error: errorPedidos } = await supabaseClient
-                    .from('orders').select('*').order('created_at', { ascending: false });
-                if (errorPedidos) throw errorPedidos;
-                pedidosAdmin = pedidos;
+                await cargarPedidosAdmin(true);
                 renderUsuarios(usuarios);
-                await renderPedidosAdmin();
-                renderGraficoVentas(pedidos);
                 try {
                     const { data: ranking, error: errorRanking } = await supabaseClient.rpc('get_product_sales_ranking');
                     if (errorRanking) throw errorRanking;
@@ -2023,24 +2185,88 @@
             }
         }
 
+        async function cargarPedidosAdmin(forzarRender = false) {
+            const { data: pedidos, error } = await supabaseClient
+                .from('orders').select('*').order('created_at', { ascending: false });
+            if (error) throw error;
+
+            const cambiaronPedidos = JSON.stringify(pedidosAdmin) !== JSON.stringify(pedidos);
+            pedidosAdmin = pedidos;
+            if (forzarRender || cambiaronPedidos) {
+                await renderPedidosAdmin();
+                renderGraficoVentas(pedidosAdmin);
+            }
+            document.getElementById('ordersRefreshStatus').textContent =
+                `Última actualización: ${new Date().toLocaleTimeString('es-AR')}`;
+        }
+
+        async function actualizarPedidosAdmin() {
+            if (!perfilActual?.is_admin || actualizacionPedidosAdminEnCurso) return;
+            actualizacionPedidosAdminEnCurso = true;
+            const boton = document.getElementById('refreshOrdersButton');
+            boton.disabled = true;
+            try {
+                await cargarPedidosAdmin();
+            } catch (error) {
+                document.getElementById('ordersRefreshStatus').textContent = 'No se pudieron actualizar los pedidos.';
+                mostrarEstado(`No se pudieron actualizar los pedidos: ${error.message}`, 'error');
+            } finally {
+                actualizacionPedidosAdminEnCurso = false;
+                boton.disabled = false;
+            }
+        }
+
         function renderUsuarios(usuarios) {
+            usuariosAdminCache = usuarios;
             const secciones = {
                 pending: document.getElementById('pendingUsersList'),
                 approved: document.getElementById('approvedUsersList'),
                 rejected: document.getElementById('rejectedUsersList')
             };
             Object.values(secciones).forEach(seccion => seccion.innerHTML = '');
+            const historial = document.getElementById('approvedUsersHistoryList');
+            historial.innerHTML = '';
+            const hoyCordoba = fechaCordobaISO();
+            let cantidadHistorial = 0;
             usuarios.filter(usuario => !usuario.is_admin).forEach(usuario => {
+                const nombre = usuario.full_name || usuario.email;
+                const tarjeta = (detalle = '', acciones = '', busqueda = '') =>
+                    `<div class="flex flex-wrap justify-between items-center gap-2 rounded bg-slate-800 p-2"${busqueda ? ` data-user-search="${escaparHtml(busqueda)}"` : ''}>
+                        <span>${escaparHtml(nombre)} (${escaparHtml(usuario.email)})${detalle ? ` <span class="text-slate-400">· ${escaparHtml(detalle)}</span>` : ''}</span>
+                        ${acciones}
+                    </div>`;
+                if (usuario.access_status === 'approved') {
+                    if (usuario.approved_at && fechaCordobaISO(usuario.approved_at) === hoyCordoba) {
+                        secciones.approved.insertAdjacentHTML('beforeend', tarjeta('Aprobado hoy'));
+                    } else {
+                        const fecha = usuario.approved_at
+                            ? `Aprobado ${fechaCordobaISO(usuario.approved_at)}`
+                            : 'Aprobación anterior al registro de fechas';
+                        const busqueda = `${nombre} ${usuario.email}`.toLocaleLowerCase();
+                        historial.insertAdjacentHTML('beforeend', tarjeta(fecha, '', busqueda));
+                        cantidadHistorial += 1;
+                    }
+                    return;
+                }
                 const seccion = secciones[usuario.access_status];
                 if (!seccion) return;
                 const acciones = usuario.access_status === 'pending'
                     ? `<div class="flex gap-2"><button data-user-action="approved" data-id="${usuario.id}" class="bg-emerald-600 px-2 py-1 rounded text-white font-bold">Aceptar</button><button data-user-action="rejected" data-id="${usuario.id}" class="bg-red-600 px-2 py-1 rounded text-white font-bold">Rechazar</button></div>`
                     : '';
-                seccion.insertAdjacentHTML('beforeend', `<div class="flex flex-wrap justify-between items-center gap-2 bg-slate-800 p-2 rounded"><span>${escaparHtml(usuario.full_name || usuario.email)} (${escaparHtml(usuario.email)})</span>${acciones}</div>`);
+                seccion.insertAdjacentHTML('beforeend', tarjeta('', acciones));
             });
-            Object.entries(secciones).forEach(([estado, seccion]) => {
-                if (!seccion.innerHTML) seccion.innerHTML = `<p class="text-slate-500">No hay usuarios ${estado === 'pending' ? 'pendientes' : estado === 'approved' ? 'aceptados' : 'rechazados'}.</p>`;
+            ['pending', 'approved', 'rejected'].forEach(estado => {
+                if (!secciones[estado].innerHTML) {
+                    const mensaje = estado === 'pending'
+                        ? 'No hay usuarios pendientes.'
+                        : estado === 'approved'
+                            ? 'Hoy no se aceptó ningún usuario.'
+                            : 'No hay usuarios rechazados.';
+                    secciones[estado].innerHTML = `<p class="text-slate-500">${mensaje}</p>`;
+                }
             });
+            document.getElementById('approvedUsersHistoryCount').textContent = String(cantidadHistorial);
+            filtrarHistorialUsuariosAceptados();
         }
 
         async function urlComprobante(path) {
@@ -2443,38 +2669,130 @@
             });
         }
 
-        async function cargarResenas() {
-            const { data, error } = await supabaseClient.from('reviews')
-                .select('id, user_id, author_name, body, rating, image_url, created_at')
-                .order('created_at', { ascending: false });
-            if (error) throw error;
+        async function cargarResenas(cargarMas = false, reiniciar = false) {
+            if (!supabaseClient || cargaResenasEnCurso || (cargarMas && !hayMasResenas)) return;
             const contenedor = document.getElementById('listaComentarios');
-            if (!data.length) {
-                contenedor.innerHTML = '<p class="text-slate-400">Todavía no hay opiniones publicadas.</p>';
-                return;
+            const botonMas = document.getElementById('loadMoreReviewsButton');
+            cargaResenasEnCurso = true;
+            botonMas.disabled = true;
+            if (cargarMas) botonMas.textContent = 'Cargando publicaciones...';
+            try {
+                if (!cargarMas || reiniciar) {
+                    limiteResenas = 0;
+                    hayMasResenas = true;
+                    contenedor.innerHTML = '';
+                    botonMas.classList.add('hidden');
+                }
+                const desde = limiteResenas;
+                const hasta = desde + REVIEW_PAGE_SIZE - 1;
+                const { data, error } = await supabaseClient.from('reviews')
+                    .select('id, user_id, author_name, body, rating, image_url, created_at, is_pinned, pinned_at')
+                    .order('is_pinned', { ascending: false })
+                    .order('pinned_at', { ascending: false, nullsFirst: false })
+                    .order('created_at', { ascending: false })
+                    .range(desde, hasta);
+                if (error) throw error;
+                const resenas = data || [];
+                hayMasResenas = resenas.length === REVIEW_PAGE_SIZE;
+                if (!resenas.length && !limiteResenas) {
+                    contenedor.innerHTML = '<p class="text-slate-400">Todavía no hay publicaciones en el foro.</p>';
+                    botonMas.classList.add('hidden');
+                    return;
+                }
+                if (resenas.length) {
+                    const ids = resenas.map(resena => resena.id);
+                    const [resultadoRespuestas, resultadoReacciones] = await Promise.all([
+                        supabaseClient.from('review_replies')
+                            .select('id, review_id, user_id, author_name, body, created_at')
+                            .in('review_id', ids)
+                            .order('created_at', { ascending: true }),
+                        supabaseClient.rpc('get_review_reaction_summary', { p_review_ids: ids })
+                    ]);
+                    if (resultadoRespuestas.error) throw resultadoRespuestas.error;
+                    if (resultadoReacciones.error) throw resultadoReacciones.error;
+                    const respuestasPorResena = new Map(ids.map(id => [id, []]));
+                    (resultadoRespuestas.data || []).forEach(respuesta => {
+                        respuestasPorResena.get(respuesta.review_id)?.push(respuesta);
+                    });
+                    const reaccionesPorResena = new Map(
+                        (resultadoReacciones.data || []).map(reaccion => [reaccion.review_id, reaccion])
+                    );
+                    const html = resenas.map(resena => {
+                        const esAutor = perfilActual?.id === resena.user_id;
+                        const reacciones = reaccionesPorResena.get(resena.id) || { reaction_count: 0, reacted_by_me: false };
+                        const meGusta = reacciones.reacted_by_me === true;
+                        const respuestas = respuestasPorResena.get(resena.id) || [];
+                        const acciones = [
+                            esAutor && perfilActual?.access_status === 'approved'
+                                ? `<button type="button" data-review-edit="${resena.id}" class="text-cyan-300 underline">Editar</button>` : '',
+                            (esAutor || perfilActual?.is_admin)
+                                ? `<button type="button" data-review-delete="${resena.id}" class="text-red-300 underline">Eliminar</button>` : '',
+                            perfilActual?.is_admin
+                                ? `<button type="button" data-review-pin="${resena.id}" data-pinned="${resena.is_pinned}" class="text-amber-300 underline">${resena.is_pinned ? 'Quitar destacado' : 'Destacar'}</button>` : ''
+                        ].filter(Boolean).join(' ');
+                        const htmlRespuestas = respuestas.map(respuesta => {
+                            const puedeEliminar = perfilActual?.id === respuesta.user_id || perfilActual?.is_admin;
+                            return `<div class="border-l-2 border-slate-700 pl-3 py-1">
+                                <div class="flex justify-between gap-2">
+                                    <span class="text-xs font-semibold text-slate-300">${escaparHtml(respuesta.author_name)}</span>
+                                    ${puedeEliminar ? `<button type="button" data-reply-delete="${respuesta.id}" class="text-xs text-red-300 underline">Eliminar respuesta</button>` : ''}
+                                </div>
+                                <p class="text-xs whitespace-pre-wrap text-slate-400">${escaparHtml(respuesta.body)}</p>
+                                <span class="text-[10px] text-slate-600">${fechaLegible(respuesta.created_at)}</span>
+                            </div>`;
+                        }).join('');
+                        const formularioRespuesta = perfilActual?.access_status === 'approved'
+                            ? `<form data-review-reply-form="${resena.id}" class="flex flex-col sm:flex-row gap-2">
+                                <textarea name="body" maxlength="2000" required placeholder="Escribe una respuesta..." class="min-h-12 flex-1 rounded-lg border border-slate-700 bg-slate-800 p-2 text-xs"></textarea>
+                                <button type="submit" class="self-end rounded-lg bg-slate-700 px-3 py-2 text-xs text-white hover:bg-slate-600">Responder</button>
+                            </form>`
+                            : `<p class="text-xs text-slate-500">Inicia sesión con una cuenta aprobada para responder y reaccionar.</p>`;
+                        const botonReaccion = perfilActual?.access_status === 'approved'
+                            ? `<button type="button" data-review-reaction="${resena.id}" data-reacted="${meGusta}" aria-pressed="${meGusta}" class="text-xs ${meGusta ? 'text-pink-300' : 'text-slate-400'}">${meGusta ? '♥' : '♡'} Me gusta (${Number(reacciones.reaction_count)})</button>`
+                            : '';
+                        return `<article class="space-y-3 rounded-xl border ${resena.is_pinned ? 'border-amber-500/60' : 'border-slate-800'} bg-slate-900/60 p-4" data-review-id="${resena.id}">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-sm font-semibold text-cyan-300">${escaparHtml(resena.author_name)}</span>
+                                    ${resena.is_pinned ? '<span class="rounded bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">DESTACADO</span>' : ''}
+                                </div>
+                                <div class="flex flex-wrap items-center gap-3">
+                                    <span class="text-sm text-amber-400" aria-label="${Number(resena.rating)} de 5 estrellas">${'★'.repeat(Number(resena.rating))}${'☆'.repeat(5 - Number(resena.rating))}</span>
+                                    ${acciones}
+                                </div>
+                            </div>
+                            <p class="whitespace-pre-wrap text-xs text-slate-300">${escaparHtml(resena.body)}</p>
+                            ${resena.image_url ? `<img src="${escaparHtml(resena.image_url)}" alt="Imagen adjunta a la publicación" class="max-h-64 rounded-lg object-contain">` : ''}
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-[10px] text-slate-500">${fechaLegible(resena.created_at)}</span>
+                                ${botonReaccion}
+                            </div>
+                            <div class="space-y-3 border-t border-slate-800 pt-3">
+                                ${htmlRespuestas || '<p class="text-xs text-slate-500">Todavía no hay respuestas.</p>'}
+                                ${formularioRespuesta}
+                            </div>
+                        </article>`;
+                    }).join('');
+                    if (cargarMas && !reiniciar) contenedor.insertAdjacentHTML('beforeend', html);
+                    else contenedor.innerHTML = html;
+                    limiteResenas += resenas.length;
+                }
+                botonMas.classList.toggle('hidden', !hayMasResenas);
+            } finally {
+                cargaResenasEnCurso = false;
+                botonMas.disabled = false;
+                botonMas.textContent = 'Cargar más publicaciones';
             }
-            contenedor.innerHTML = data.map(resena => {
-                const esAutor = perfilActual?.id === resena.user_id;
-                const acciones = [
-                    esAutor ? `<button data-review-edit="${resena.id}" class="text-cyan-300 underline">Editar</button>` : '',
-                    (esAutor || perfilActual?.is_admin) ? `<button data-review-delete="${resena.id}" class="text-red-300 underline">Eliminar</button>` : ''
-                ].filter(Boolean).join(' ');
-                return `<article class="bg-slate-900/60 p-4 rounded-xl border border-slate-800 space-y-2">
-                    <div class="flex flex-wrap justify-between items-center gap-2">
-                        <span class="font-semibold text-sm text-cyan-300">${escaparHtml(resena.author_name)}</span>
-                        <div class="flex items-center gap-3"><span class="text-amber-400 text-sm" aria-label="${Number(resena.rating)} de 5 estrellas">${'★'.repeat(resena.rating)}${'☆'.repeat(5 - resena.rating)}</span>${acciones}</div>
-                    </div>
-                    <p class="text-xs text-slate-300 whitespace-pre-wrap">${escaparHtml(resena.body)}</p>
-                    ${resena.image_url ? `<img src="${escaparHtml(resena.image_url)}" alt="Imagen adjunta a la opinión" class="max-h-64 rounded-lg object-contain">` : ''}
-                    <span class="text-[10px] text-slate-500">${fechaLegible(resena.created_at)}</span>
-                </article>`;
-            }).join('');
         }
 
         async function publicarComentario() {
             if (!perfilActual) {
                 document.getElementById('modalLogin').classList.remove('hidden');
                 mostrarEstadoLogin("Inicia sesión con tu cuenta para publicar una opinión identificada.");
+                return;
+            }
+            if (perfilActual.access_status !== 'approved') {
+                mostrarEstado("Solo las cuentas aprobadas pueden publicar en el foro.", "error");
                 return;
             }
             const texto = document.getElementById('textoComentario').value.trim();
@@ -2541,6 +2859,59 @@
         }
 
         async function gestionarResena(evento) {
+            const reaccion = evento.target.closest('button[data-review-reaction]');
+            if (reaccion) {
+                if (perfilActual?.access_status !== 'approved') {
+                    mostrarEstado("Solo las cuentas aprobadas pueden reaccionar.", "error");
+                    return;
+                }
+                let guardada = false;
+                try {
+                    const resultado = reaccion.dataset.reacted === 'true'
+                        ? await supabaseClient.from('review_reactions').delete()
+                            .eq('review_id', reaccion.dataset.reviewReaction).eq('user_id', perfilActual.id)
+                        : await supabaseClient.from('review_reactions').insert({
+                            review_id: reaccion.dataset.reviewReaction,
+                            user_id: perfilActual.id
+                        });
+                    if (resultado.error) throw resultado.error;
+                    guardada = true;
+                    await cargarResenas(false, true);
+                    mostrarEstado("Reacción actualizada.", "success");
+                } catch (error) {
+                    mostrarEstado(`${guardada ? 'La reacción se guardó, pero no se pudo actualizar el foro' : 'No se pudo guardar la reacción'}: ${error.message}`, "error");
+                }
+                return;
+            }
+            const eliminarRespuesta = evento.target.closest('button[data-reply-delete]');
+            if (eliminarRespuesta) {
+                if (!window.confirm("¿Eliminar esta respuesta?")) return;
+                try {
+                    const { error } = await supabaseClient.from('review_replies')
+                        .delete().eq('id', eliminarRespuesta.dataset.replyDelete);
+                    if (error) throw error;
+                    await cargarResenas(false, true);
+                    mostrarEstado("Respuesta eliminada.", "success");
+                } catch (error) {
+                    mostrarEstado(`No se pudo eliminar la respuesta: ${error.message}`, "error");
+                }
+                return;
+            }
+            const destacar = evento.target.closest('button[data-review-pin]');
+            if (destacar) {
+                if (!perfilActual?.is_admin) return;
+                try {
+                    const { error } = await supabaseClient.from('reviews')
+                        .update({ is_pinned: destacar.dataset.pinned !== 'true' })
+                        .eq('id', destacar.dataset.reviewPin);
+                    if (error) throw error;
+                    await cargarResenas(false, true);
+                    mostrarEstado("Destacado actualizado.", "success");
+                } catch (error) {
+                    mostrarEstado(`No se pudo actualizar el destacado: ${error.message}`, "error");
+                }
+                return;
+            }
             const editar = evento.target.closest('button[data-review-edit]');
             const eliminar = evento.target.closest('button[data-review-delete]');
             if (editar) {
@@ -2566,8 +2937,42 @@
                 mostrarEstado(`No se pudo eliminar la opinión: ${error.message}`, "error");
                 return;
             }
-            await cargarResenas();
-            mostrarEstado("Opinión eliminada.", "success");
+            try {
+                await cargarResenas(false, true);
+                mostrarEstado("Opinión eliminada.", "success");
+            } catch (error) {
+                mostrarEstado(`La opinión se eliminó, pero no se pudo actualizar el foro: ${error.message}`, "error");
+            }
+        }
+
+        async function gestionarRespuestaForo(evento) {
+            const formulario = evento.target.closest('form[data-review-reply-form]');
+            if (!formulario) return;
+            evento.preventDefault();
+            if (perfilActual?.access_status !== 'approved') {
+                mostrarEstado("Solo las cuentas aprobadas pueden responder en el foro.", "error");
+                return;
+            }
+            const cuerpo = formulario.querySelector('[name="body"]').value.trim();
+            if (!cuerpo || cuerpo.length > 2000) {
+                mostrarEstado("La respuesta debe tener entre 1 y 2000 caracteres.", "error");
+                return;
+            }
+            let guardada = false;
+            try {
+                const { error } = await supabaseClient.from('review_replies').insert({
+                    review_id: formulario.dataset.reviewReplyForm,
+                    user_id: perfilActual.id,
+                    author_name: perfilActual.full_name || perfilActual.email,
+                    body: cuerpo
+                });
+                if (error) throw error;
+                guardada = true;
+                await cargarResenas(false, true);
+                mostrarEstado("Respuesta publicada.", "success");
+            } catch (error) {
+                mostrarEstado(`${guardada ? 'La respuesta se guardó, pero no se pudo actualizar el foro' : 'No se pudo publicar la respuesta'}: ${error.message}`, "error");
+            }
         }
 
         inicializarAplicacion();
