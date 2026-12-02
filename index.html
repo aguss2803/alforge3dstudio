@@ -318,6 +318,9 @@
         <button id="forumTabButton" type="button" aria-pressed="false" class="rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-200 hover:border-cyan-700">
             Foro
         </button>
+        <button id="ordersTabButton" type="button" aria-pressed="false" class="hidden rounded-lg border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-200 hover:border-cyan-700">
+            Mis pedidos
+        </button>
     </nav>
 
     <!-- Main Content -->
@@ -475,8 +478,16 @@
         </section>
 
         <section id="myOrdersSection" class="hidden bg-slate-800 border border-slate-700 p-6 rounded-2xl space-y-4">
-            <h2 class="text-xl font-bold">Mis pedidos y mensajes</h2>
-            <div id="myOrdersList" class="space-y-3 text-sm"></div>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 pb-3">
+                <div>
+                    <h2 class="text-xl font-bold">Mis pedidos</h2>
+                    <p class="mt-1 text-xs text-slate-400">Revisa tus cotizaciones, envía comprobantes pendientes y consulta el historial.</p>
+                </div>
+                <button id="refreshMyOrdersButton" type="button" class="rounded-lg border border-cyan-700 px-3 py-2 text-xs font-semibold text-cyan-300 hover:bg-cyan-950">
+                    Actualizar pedidos
+                </button>
+            </div>
+            <div id="myOrdersList" class="space-y-5 text-sm" aria-live="polite"></div>
         </section>
 
         <div id="conversationWidget" class="fixed bottom-4 right-4 z-[60] flex flex-col items-end gap-3">
@@ -765,6 +776,7 @@
         let supabaseClient = null;
         let usuarioActual = "Invitado";
         let perfilActual = null;
+        let seccionSitioActual = 'tienda';
         let modoRegistro = false;
         let calificacionSeleccionada = 5;
         let carrito = [];
@@ -943,31 +955,45 @@
         }
 
         function actualizarVisibilidadPaneles() {
-            const esForo = !document.getElementById('forumView').classList.contains('hidden');
             const esAdmin = Boolean(perfilActual?.is_admin);
             const puedeVerPedidos = perfilActual?.access_status === 'approved' && !esAdmin;
-            document.getElementById('adminPanel').classList.toggle('hidden', esForo || !esAdmin);
-            document.getElementById('myOrdersSection').classList.toggle('hidden', esForo || !puedeVerPedidos);
+            if (seccionSitioActual === 'pedidos' && !puedeVerPedidos) {
+                mostrarSeccionSitio('tienda');
+                return;
+            }
+            const esForo = seccionSitioActual === 'foro';
+            const esPedidos = seccionSitioActual === 'pedidos';
+            document.getElementById('ordersTabButton').classList.toggle('hidden', !puedeVerPedidos);
+            document.getElementById('storeView').classList.toggle('hidden', esForo || esPedidos);
+            document.getElementById('forumView').classList.toggle('hidden', !esForo);
+            document.getElementById('adminPanel').classList.toggle('hidden', esForo || esPedidos || !esAdmin);
+            document.getElementById('myOrdersSection').classList.toggle('hidden', !esPedidos || !puedeVerPedidos);
         }
 
         function mostrarSeccionSitio(seccion) {
             const esForo = seccion === 'foro';
-            document.getElementById('storeView').classList.toggle('hidden', esForo);
-            document.getElementById('forumView').classList.toggle('hidden', !esForo);
-            document.getElementById('storeTabButton').setAttribute('aria-pressed', String(!esForo));
-            document.getElementById('forumTabButton').setAttribute('aria-pressed', String(esForo));
+            const esPedidos = seccion === 'pedidos';
+            const puedeVerPedidos = perfilActual?.access_status === 'approved' && !perfilActual?.is_admin;
+            if (esPedidos && !puedeVerPedidos) return;
+            seccionSitioActual = seccion;
             actualizarVisibilidadPaneles();
-            ['border-cyan-500', 'bg-cyan-500', 'text-slate-950'].forEach(clase => {
-                document.getElementById('storeTabButton').classList.toggle(clase, !esForo);
-                document.getElementById('forumTabButton').classList.toggle(clase, esForo);
-            });
-            ['border-slate-700', 'bg-slate-800', 'text-slate-200'].forEach(clase => {
-                document.getElementById('storeTabButton').classList.toggle(clase, esForo);
-                document.getElementById('forumTabButton').classList.toggle(clase, !esForo);
+            const secciones = [
+                { id: 'storeTabButton', activa: seccionSitioActual === 'tienda' },
+                { id: 'forumTabButton', activa: seccionSitioActual === 'foro' },
+                { id: 'ordersTabButton', activa: seccionSitioActual === 'pedidos' }
+            ];
+            secciones.forEach(({ id, activa }) => {
+                const boton = document.getElementById(id);
+                boton.setAttribute('aria-pressed', String(activa));
+                ['border-cyan-500', 'bg-cyan-500', 'text-slate-950'].forEach(clase => boton.classList.toggle(clase, activa));
+                ['border-slate-700', 'bg-slate-800', 'text-slate-200'].forEach(clase => boton.classList.toggle(clase, !activa));
             });
             if (esForo) {
                 document.getElementById('forumView').scrollIntoView({ block: 'start' });
                 cargarResenas(false, true).catch(error => mostrarEstado(`No se pudo actualizar el foro: ${error.message}`, 'error'));
+            } else if (esPedidos) {
+                document.getElementById('myOrdersSection').scrollIntoView({ block: 'start' });
+                cargarMisPedidos().catch(error => mostrarEstado(`No se pudieron cargar tus pedidos: ${error.message}`, 'error'));
             }
         }
 
@@ -1013,6 +1039,8 @@
             document.getElementById('deliveryMethodOptions').addEventListener('change', actualizarCampoEntrega);
             document.getElementById('storeTabButton').addEventListener('click', () => mostrarSeccionSitio('tienda'));
             document.getElementById('forumTabButton').addEventListener('click', () => mostrarSeccionSitio('foro'));
+            document.getElementById('ordersTabButton').addEventListener('click', () => mostrarSeccionSitio('pedidos'));
+            document.getElementById('refreshMyOrdersButton').addEventListener('click', refrescarMisPedidos);
             document.querySelectorAll('header nav a[href="#catalogo"], header nav a[href="#visor3d"], header nav a[href="#adminPanel"]')
                 .forEach(enlace => enlace.addEventListener('click', () => mostrarSeccionSitio('tienda')));
             const configurado = !SUPABASE_URL.includes("TU-PROYECTO")
@@ -1299,6 +1327,7 @@
                 const { error } = await supabaseClient.auth.signOut();
                 if (error) throw error;
                 perfilActual = null;
+                actualizarVisibilidadPaneles();
                 usuarioActual = "Invitado";
                 document.getElementById('userInfoDisplay').textContent = "Invitado";
                 document.getElementById('nombreForoUsuario').textContent = "Inicia sesión para publicar";
@@ -1966,6 +1995,7 @@
                 const pedidosActualizados = await cargarMisPedidos();
                 const notificacionesActualizadas = await cargarNotificaciones();
                 if (!pedidosActualizados || !notificacionesActualizadas) return;
+                mostrarSeccionSitio('pedidos');
                 mostrarEstado("Pedido enviado al administrador. Podrás consultar aquí su estado y los mensajes sobre la entrega.", "success");
             } catch (error) {
                 mostrarEstado("El pedido se guardó, pero no se pudieron actualizar tus pedidos o notificaciones: " + error.message, "error");
@@ -2653,7 +2683,9 @@
                     </form>`
                     : '';
                 const destino = [pedido.delivery_city, pedido.delivery_postal_code].filter(Boolean).map(escaparHtml).join(' · ');
-                return `<article class="bg-slate-900 p-4 rounded-xl border border-slate-700 space-y-2">
+                return {
+                    estado: pedido.status,
+                    html: `<article class="bg-slate-900 p-4 rounded-xl border border-slate-700 space-y-2">
                     <p><strong>Pedido del ${fechaLegible(pedido.created_at)}</strong> · Estado: ${estados[pedido.status] || escaparHtml(pedido.status)}</p>
                     <p class="text-cyan-200">${mensaje}</p>
                     ${temporizador}
@@ -2663,11 +2695,49 @@
                     ${destino ? `<p><strong>Localidad / código postal:</strong> ${destino}</p>` : ''}
                     ${comprobante}
                     ${formularioComprobante}
-                </article>`;
+                </article>`
+                };
             }));
-            contenedor.innerHTML = tarjetas.join('');
+            const grupos = { pago: [], curso: [], historial: [] };
+            tarjetas.forEach(({ estado, html }) => {
+                const grupo = estado === 'awaiting_payment'
+                    ? 'pago'
+                    : ['rejected', 'delivered'].includes(estado)
+                        ? 'historial'
+                        : 'curso';
+                grupos[grupo].push(html);
+            });
+            contenedor.innerHTML = `
+                <section class="space-y-3">
+                    <div>
+                        <h3 class="font-semibold text-amber-300">Pendientes de pago</h3>
+                        <p class="text-xs text-slate-400">Si ya recibiste la cotización, aquí puedes adjuntar el comprobante y completar la dirección.</p>
+                    </div>
+                    <div class="space-y-3">${grupos.pago.join('') || '<p class="text-sm text-slate-500">No tienes pedidos pendientes de pago.</p>'}</div>
+                </section>
+                <section class="space-y-3">
+                    <h3 class="font-semibold text-cyan-300">En curso</h3>
+                    <div class="space-y-3">${grupos.curso.join('') || '<p class="text-sm text-slate-500">No tienes pedidos en curso.</p>'}</div>
+                </section>
+                <section class="space-y-3">
+                    <h3 class="font-semibold text-slate-300">Historial</h3>
+                    <div class="space-y-3">${grupos.historial.join('') || '<p class="text-sm text-slate-500">Tus pedidos entregados o rechazados aparecerán aquí.</p>'}</div>
+                </section>`;
             actualizarTemporizadores();
             return true;
+        }
+
+        async function refrescarMisPedidos() {
+            const boton = document.getElementById('refreshMyOrdersButton');
+            if (!perfilActual || perfilActual.is_admin || boton.disabled) return;
+            boton.disabled = true;
+            try {
+                if (await cargarMisPedidos()) mostrarEstado("Lista de pedidos actualizada.", "success");
+            } catch (error) {
+                mostrarEstado(`No se pudieron actualizar tus pedidos: ${error.message}`, "error");
+            } finally {
+                boton.disabled = false;
+            }
         }
 
         async function enviarComprobantePago(evento) {

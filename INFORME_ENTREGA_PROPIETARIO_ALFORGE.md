@@ -33,6 +33,7 @@ La solución es una base para vender y organizar el trabajo, no todavía un sist
 - Registro e inicio de sesión.
 - Las cuentas nuevas quedan pendientes hasta que el administrador apruebe o rechace el acceso.
 - Las cuentas aprobadas pueden solicitar pedidos y consultar sus pedidos y mensajes.
+- La pestaña “Mis pedidos” agrupa las solicitudes pendientes de pago, los pedidos en curso y el historial; se abre automáticamente después de enviar un pedido y permite actualizar la lista.
 - Notificaciones relacionadas con la actividad de la cuenta y los pedidos.
 
 ### Para el administrador
@@ -63,7 +64,7 @@ Este informe no contiene nombres de usuario, contraseñas, claves, alias de pago
 3. El cliente indica su preferencia de entrega. Si elige “Otra opción”, puede describirla.
 4. La solicitud queda pendiente de cotización; no equivale a una venta confirmada ni a un pago recibido. El subtotal solo incluye productos.
 5. ALFORGE confirma disponibilidad y registra el costo de envío. La página muestra el total final (productos + envío) y notifica al cliente.
-6. El cliente coordina el pago con ALFORGE y, tras pagarlo, adjunta el comprobante y la dirección completa en “Mis pedidos”.
+6. El cliente entra en la pestaña “Mis pedidos”, coordina el pago con ALFORGE y, tras pagarlo, adjunta el comprobante y la dirección completa en la tarjeta de “Pendientes de pago”.
 7. El administrador revisa el comprobante. Solo al verificar el pago puede aceptar el pedido, establecer una fecha estimada y pasarlo a “En preparación”.
 8. El cliente consulta el estado y la fecha estimada; el administrador actualiza el pedido hasta marcarlo como entregado.
 
